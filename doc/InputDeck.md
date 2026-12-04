@@ -737,8 +737,10 @@ The same decision applies to the charge and to all moments.
 For the charge, a degree of freedom is variance reduced only if every element it touches is.
 
 **``Conserve VR Charge``**: Make the total variance reduced charge equal the total PIC charge.
-In a single run the particles' estimate of the control variate charge, $\sum_i w_i q (f_{LF}/f_i)$, does not equal the deterministic contribution so the variance reduced total charge is not conserved.
-With this option each species' estimate is scaled so that its total equals the control variate's integrated charge, consistent with the ``Cell Limiting`` strategy.
+In a single run the particles' estimate of the control variate charge, $\sum_i w_i q (f_{LF}/f_i)$, does not equal the deterministic contribution exactly as this is only satisified in expectation.
+Hence, the variance reduced total charge is not conserved.
+With this option each species' estimate is scaled so that its total equals the control variate's integrated charge. 
+If a ``Cell Limiting`` strategy is applied, the correction is modified accordingly.
 The scale is a global ratio estimator, which adds a bias of order $1/N$ for $N$ particles of the species.
 This correction is only meaningful with ``Use VR E Field`` set to true, since a net variance reduced charge can be considered ghost charge that modifies the electric field.
 
