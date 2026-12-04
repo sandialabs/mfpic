@@ -55,6 +55,7 @@ VarianceReductionParameters buildVarianceReductionParametersFromYAML(const YAML:
   }
 
   parameters.use_variance_reduced_electric_field = node["Use VR E Field"].as<bool>(false);
+  parameters.conserve_variance_reduced_charge = node["Conserve VR Charge"].as<bool>(false);
 
   return parameters;
 }

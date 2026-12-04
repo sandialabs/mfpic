@@ -25,6 +25,13 @@ public:
   void addCharge(const IntegratedCharge& charge_to_add);
 
   /**
+  * @brief Multiply the integrated charge at every DOF by a factor.
+  *
+  * @param factor - factor to multiply by
+  */
+  void scale(double factor);
+
+  /**
    * @brief Set the whole Integrated Charge vector
    *
    * @param integrated_charge - input integrated_charge as vector

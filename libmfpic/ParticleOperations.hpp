@@ -246,7 +246,7 @@ private:
   /**
    * @brief Integrated charge of the control variate for one species, per global DOF
    */
-  mfem::Vector assembleControlVariateCharge_(
+  IntegratedCharge assembleControlVariateCharge_(
     const Species& species,
     const LowFidelityState* low_fidelity_state,
     const LowFidelityOperations* low_fidelity_operations
@@ -263,7 +263,7 @@ private:
    *
    * @return Map of particle species to number density, (species, (element))
    */
-  std::unordered_map<Species, mfem::Vector>& getNumberDensity(const ParticleContainer& particles);
+  std::unordered_map<Species, mfem::Vector>& getNumberDensity_(const ParticleContainer& particles);
 
   /**
    * @brief Compute the variance reduced number density in each element from the low fidelity state
@@ -274,7 +274,7 @@ private:
    *
    * @return mfem::DenseMatrix of number density for each particle species, (element, species)
    */
-    std::unordered_map<Species, mfem::Vector>& getVarianceReducedNumberDensity(
+    std::unordered_map<Species, mfem::Vector>& getVarianceReducedNumberDensity_(
     const ParticleContainer& particles,
     const LowFidelityState* low_fidelity_state,
     const LowFidelityOperations* low_fidelity_operations
@@ -288,7 +288,7 @@ private:
    *
    * @return Map of particle species to bulk velocity (species, (dimension, element))
    */
-  std::unordered_map<Species, mfem::DenseMatrix>& getBulkVelocity(const ParticleContainer& particles, const bool sum_weights = true);
+  std::unordered_map<Species, mfem::DenseMatrix>& getBulkVelocity_(const ParticleContainer& particles, const bool sum_weights = true);
 
   /**
    * @brief Compute the variance reduced bulk velocity in each element
@@ -299,7 +299,7 @@ private:
    *
    * @return mfem::DenseTensor of bulk velocity for each particle species, (dimension, element, species)
    */
-  std::unordered_map<Species, mfem::DenseMatrix>& getVarianceReducedBulkVelocity(
+  std::unordered_map<Species, mfem::DenseMatrix>& getVarianceReducedBulkVelocity_(
     const ParticleContainer& particles,
     const LowFidelityState* low_fidelity_state,
     const LowFidelityOperations* low_fidelity_operations
@@ -314,7 +314,7 @@ private:
    *
    * @return Map of particle species to temperature, (species, (element))
    */
-  std::unordered_map<Species, mfem::Vector>& getTemperature(const ParticleContainer& particles, const bool sum_weights = true, const bool compute_bulk_velocity = true);
+  std::unordered_map<Species, mfem::Vector>& getTemperature_(const ParticleContainer& particles, const bool sum_weights = true, const bool compute_bulk_velocity = true);
 
   /**
    * @brief Compute the variance reduced temperature in each element
@@ -325,7 +325,7 @@ private:
    *
    * @return Map of particle species to temperature, (species, (element))
    */
-  std::unordered_map<Species, mfem::Vector>& getVarianceReducedTemperature(
+  std::unordered_map<Species, mfem::Vector>& getVarianceReducedTemperature_(
     const ParticleContainer& particles,
     const LowFidelityState* low_fidelity_state,
     const LowFidelityOperations* low_fidelity_operations
