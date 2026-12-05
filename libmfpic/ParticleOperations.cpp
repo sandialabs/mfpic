@@ -251,6 +251,14 @@ IntegratedCharge ParticleOperations::assembleVarianceReducedCharge_(
   IntegratedCharge integrated_charge(discretization_);
   integrated_charge.setIntegratedChargeValue(0.0);
 
+  const bool conserve_charge = variance_reduction_parameters_.conserve_variance_reduced_charge;
+  std::unordered_map<Species, IntegratedCharge> estimated_control_variate_integrated_charge;
+  if (conserve_charge) {
+    for (const Species& species : std::views::keys(variance_reduction_dofs)) {
+      estimated_control_variate_integrated_charge.try_emplace(species, discretization_);
+    }
+  }
+
   for (const Particle& particle : current_particles) {
     if (!particle.is_alive) continue;
 
@@ -277,24 +285,40 @@ IntegratedCharge ParticleOperations::assembleVarianceReducedCharge_(
 
     const bool any_dof_uses_variance_reduction = std::ranges::any_of(
       vector_dofs, [&](const int global_dof) { return dofs_using_variance_reduction[global_dof] == 1; });
-    const double noise_reducing_factor = any_dof_uses_variance_reduction
-      ? 1.0 - evaluateControlVariate_(particle, low_fidelity_state, low_fidelity_operations) / particle.particle_distribution_function_value
-      : 1.0;
+    const double control_variate_ratio = any_dof_uses_variance_reduction
+      ? evaluateControlVariate_(particle, low_fidelity_state, low_fidelity_operations) / particle.particle_distribution_function_value
+      : 0.0;
+    const double noise_reducing_factor = 1.0 - control_variate_ratio;
 
     for (int local_dof = 0; local_dof < finite_element->GetDof(); ++local_dof) {
       const int global_dof = vector_dofs[local_dof];
-      const double factor = dofs_using_variance_reduction[global_dof] == 1 ? noise_reducing_factor : 1.0;
-      integrated_charge.addIntegratedChargeValue(global_dof, particle.weight * particle_charge * shape_functions(local_dof) * factor);
+      const double pic_integrated_charge_at_dof = particle.weight * particle_charge * shape_functions(local_dof);
+      if (dofs_using_variance_reduction[global_dof] == 1) {
+        integrated_charge.addIntegratedChargeValue(global_dof, pic_integrated_charge_at_dof * noise_reducing_factor);
+        if (conserve_charge) {
+          estimated_control_variate_integrated_charge.at(particle_species).addIntegratedChargeValue(global_dof, pic_integrated_charge_at_dof * control_variate_ratio);
+        }
+      } else {
+        integrated_charge.addIntegratedChargeValue(global_dof, pic_integrated_charge_at_dof);
+      }
     }
   }
 
   for (const auto& [species, dofs] : variance_reduction_dofs) {
     if (!hasControlVariate_(species, low_fidelity_state)) continue;
-    const mfem::Vector control_variate_charge =
+    IntegratedCharge control_variate_integrated_charge =
       assembleControlVariateCharge_(species, low_fidelity_state, low_fidelity_operations);
     for (int global_dof = 0; global_dof < finite_element_space.GetNDofs(); ++global_dof) {
-      if (dofs[global_dof] == 1) {
-        integrated_charge.addIntegratedChargeValue(global_dof, control_variate_charge(global_dof));
+      if (dofs[global_dof] == 0) control_variate_integrated_charge.setIntegratedChargeValue(global_dof, 0.0);
+    }
+    integrated_charge.addCharge(control_variate_integrated_charge);
+
+    if (conserve_charge) {
+      IntegratedCharge& estimated_integrated_charge = estimated_control_variate_integrated_charge.at(species);
+      const double estimated_total = estimated_integrated_charge.totalCharge();
+      if (estimated_total != 0.0) {
+        estimated_integrated_charge.scale(1.0 - control_variate_integrated_charge.totalCharge() / estimated_total);
+        integrated_charge.addCharge(estimated_integrated_charge);
       }
     }
   }
@@ -304,9 +328,9 @@ IntegratedCharge ParticleOperations::assembleVarianceReducedCharge_(
 ParticleMoments& ParticleOperations::getParticleMoments(const ParticleContainer& particles
 ) {
   sumParticleWeights_(particles);
-  getNumberDensity(particles);
-  getBulkVelocity(particles,false);
-  getTemperature(particles,false,false);
+  getNumberDensity_(particles);
+  getBulkVelocity_(particles,false);
+  getTemperature_(particles,false,false);
   return particle_moments_;
 }
 
@@ -338,13 +362,13 @@ ParticleMoments& ParticleOperations::getVarianceReducedParticleMoments_(
   variance_reduction_elements_ = computeVarianceReductionElements_(particles, low_fidelity_state, low_fidelity_operations);
   control_variate_moment_integrals_ = computeControlVariateMomentIntegrals_(low_fidelity_state, low_fidelity_operations);
 
-  getVarianceReducedNumberDensity(particles,low_fidelity_state,low_fidelity_operations);
-  getVarianceReducedBulkVelocity(particles,low_fidelity_state,low_fidelity_operations);
-  getVarianceReducedTemperature(particles,low_fidelity_state,low_fidelity_operations);
+  getVarianceReducedNumberDensity_(particles,low_fidelity_state,low_fidelity_operations);
+  getVarianceReducedBulkVelocity_(particles,low_fidelity_state,low_fidelity_operations);
+  getVarianceReducedTemperature_(particles,low_fidelity_state,low_fidelity_operations);
   return variance_reduced_particle_moments_;
 }
 
-std::unordered_map<Species, mfem::Vector>& ParticleOperations::getNumberDensity(const ParticleContainer& particles
+std::unordered_map<Species, mfem::Vector>& ParticleOperations::getNumberDensity_(const ParticleContainer& particles
 ) {
 
   for (auto & species_and_number_density : particle_moments_.number_density)
@@ -365,7 +389,7 @@ std::unordered_map<Species, mfem::Vector>& ParticleOperations::getNumberDensity(
   return particle_moments_.number_density;
 }
 
-std::unordered_map<Species, mfem::Vector>& ParticleOperations::getVarianceReducedNumberDensity(
+std::unordered_map<Species, mfem::Vector>& ParticleOperations::getVarianceReducedNumberDensity_(
   const ParticleContainer& particles,
   const LowFidelityState* low_fidelity_state,
   const LowFidelityOperations* low_fidelity_operations
@@ -405,7 +429,7 @@ std::unordered_map<Species, mfem::Vector>& ParticleOperations::getVarianceReduce
   return this->variance_reduced_particle_moments_.number_density;
 }
 
-std::unordered_map<Species, mfem::DenseMatrix>& ParticleOperations::getBulkVelocity(const ParticleContainer& particles, const bool sum_weights
+std::unordered_map<Species, mfem::DenseMatrix>& ParticleOperations::getBulkVelocity_(const ParticleContainer& particles, const bool sum_weights
 ) {
 
   for (auto & species_and_bulk_velocity : particle_moments_.bulk_velocity)
@@ -428,7 +452,7 @@ std::unordered_map<Species, mfem::DenseMatrix>& ParticleOperations::getBulkVeloc
   return this->particle_moments_.bulk_velocity;
 }
 
-std::unordered_map<Species, mfem::DenseMatrix>& ParticleOperations::getVarianceReducedBulkVelocity(
+std::unordered_map<Species, mfem::DenseMatrix>& ParticleOperations::getVarianceReducedBulkVelocity_(
   const ParticleContainer& particles,
   const LowFidelityState* low_fidelity_state,
   const LowFidelityOperations* low_fidelity_operations
@@ -486,14 +510,14 @@ std::unordered_map<Species, mfem::DenseMatrix>& ParticleOperations::getVarianceR
   return this->variance_reduced_particle_moments_.bulk_velocity;
 }
 
-std::unordered_map<Species, mfem::Vector>& ParticleOperations::getTemperature(const ParticleContainer& particles, const bool sum_weights, const bool compute_bulk_velocity
+std::unordered_map<Species, mfem::Vector>& ParticleOperations::getTemperature_(const ParticleContainer& particles, const bool sum_weights, const bool compute_bulk_velocity
 ) {
 
   for (auto & species_and_temperature : particle_moments_.temperature)
     species_and_temperature.second = 0.0;
 
   if (sum_weights) this->sumParticleWeights_(particles);
-  if (compute_bulk_velocity) this->getBulkVelocity(particles, false);
+  if (compute_bulk_velocity) this->getBulkVelocity_(particles, false);
 
   std::unordered_map<Species, mfem::Vector> sum_of_squared_weights = sum_of_weights_;
   for (mfem::Vector& sum_of_squared_weights_for_species : std::views::values(sum_of_squared_weights)) {
@@ -536,7 +560,7 @@ std::unordered_map<Species, mfem::Vector>& ParticleOperations::getTemperature(co
 }
 
 std::unordered_map<Species, mfem::Vector>&
-ParticleOperations::getVarianceReducedTemperature(
+ParticleOperations::getVarianceReducedTemperature_(
   const ParticleContainer& particles,
   const LowFidelityState* low_fidelity_state,
   const LowFidelityOperations* low_fidelity_operations
@@ -886,7 +910,7 @@ ParticleOperations::ControlVariateMomentIntegrals ParticleOperations::computeCon
   return integrals;
 }
 
-mfem::Vector ParticleOperations::assembleControlVariateCharge_(
+IntegratedCharge ParticleOperations::assembleControlVariateCharge_(
   const Species& species,
   const LowFidelityState* low_fidelity_state,
   const LowFidelityOperations* low_fidelity_operations
@@ -894,15 +918,17 @@ mfem::Vector ParticleOperations::assembleControlVariateCharge_(
   if (variance_reduction_parameters_.strategy == VarianceReductionParameters::Strategy::UniformMaxwellian)
   {
     mfem::ConstantCoefficient charge_density(species.charge * variance_reduction_parameters_.reference_number_density);
-    mfem::LinearForm control_variate_charge(&discretization_.getFeSpace());
-    control_variate_charge.AddDomainIntegrator(new mfem::DomainLFIntegrator(charge_density));
-    control_variate_charge.Assemble();
+    mfem::LinearForm linear_form(&discretization_.getFeSpace());
+    linear_form.AddDomainIntegrator(new mfem::DomainLFIntegrator(charge_density));
+    linear_form.Assemble();
+    IntegratedCharge control_variate_charge(discretization_);
+    control_variate_charge.setIntegratedCharge(linear_form);
     return control_variate_charge;
   }
 
   return low_fidelity_operations->assembleChargePerSpecies(
     *low_fidelity_state,
-    low_fidelity_state->getSpeciesIndex(species)).getIntegratedCharge();
+    low_fidelity_state->getSpeciesIndex(species));
 }
 
 } // namespace mfpic
