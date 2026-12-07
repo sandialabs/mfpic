@@ -1789,7 +1789,8 @@ struct OneDimensionalMaxwellianVarianceReductionSetup {
   void useUniformMaxwellian(
     const double reference_number_density,
     const VarianceReductionParameters::CellLimiting cell_limiting = VarianceReductionParameters::CellLimiting::None,
-    const double reference_temperature_ratio = 1.0
+    const double reference_temperature_ratio = 1.0,
+    const bool conserve_charge = false
   ) {
     VarianceReductionParameters variance_reduction_parameters;
     variance_reduction_parameters.strategy = VarianceReductionParameters::Strategy::UniformMaxwellian;
@@ -1797,6 +1798,7 @@ struct OneDimensionalMaxwellianVarianceReductionSetup {
     variance_reduction_parameters.reference_bulk_velocity = {bulk_velocity(0), bulk_velocity(1), bulk_velocity(2)};
     variance_reduction_parameters.reference_temperature = reference_temperature_ratio * temperature;
     variance_reduction_parameters.cell_limiting = cell_limiting;
+    variance_reduction_parameters.conserve_variance_reduced_charge = conserve_charge;
     particle_operations.setVarianceReductionParameters(variance_reduction_parameters);
   }
 
@@ -1962,6 +1964,38 @@ TEST(ParticleOperations, VarianceCellLimitingKeepsVarianceReductionWhereEveryPar
 
   EXPECT_EQ(variance, setup.num_elems);
   EXPECT_LT(every_particle, setup.num_elems);
+}
+
+TEST(ParticleOperations, ConservedVarianceReducedChargeRescalesEstimateToMatchPICTotal) {
+  using CellLimiting = VarianceReductionParameters::CellLimiting;
+  OneDimensionalMaxwellianVarianceReductionSetup setup;
+  // A control variate that is too dense and too hot, so f_LF / f varies between particles and the particles'
+  // estimate of the control variate charge differs from its integrated charge by sampling noise
+  constexpr double reference_density_ratio = 1.3;
+  constexpr double reference_temperature_ratio = 1.2;
+  const mfem::Vector pic_charge = setup.particle_operations.assembleCharge(setup.particles).getIntegratedCharge();
+  const mfem::Vector control_variate_charge =
+    setup.uniformCharge(setup.species.charge * reference_density_ratio * setup.number_density);
+
+  setup.useUniformMaxwellian(
+    reference_density_ratio * setup.number_density, CellLimiting::None, reference_temperature_ratio, false);
+  const mfem::Vector unconserved_charge = setup.particle_operations.assembleVarianceReducedCharge(setup.particles).getIntegratedCharge();
+  setup.useUniformMaxwellian(
+    reference_density_ratio * setup.number_density, CellLimiting::None, reference_temperature_ratio, true);
+  const mfem::Vector conserved_charge = setup.particle_operations.assembleVarianceReducedCharge(setup.particles).getIntegratedCharge();
+
+  // Without cell limiting every DOF is variance reduced, so unconserved = PIC - estimate + control variate
+  mfem::Vector estimated_control_variate_charge(pic_charge);
+  estimated_control_variate_charge -= unconserved_charge;
+  estimated_control_variate_charge += control_variate_charge;
+  const double scale = control_variate_charge.Sum() / estimated_control_variate_charge.Sum();
+
+  EXPECT_GT(std::abs(unconserved_charge.Sum() - pic_charge.Sum()), 1e-6 * std::abs(pic_charge.Sum()));
+  EXPECT_NEAR(conserved_charge.Sum(), pic_charge.Sum(), 1e-12 * std::abs(pic_charge.Sum()));
+  for (int dof = 0; dof < pic_charge.Size(); ++dof) {
+    const double expected = unconserved_charge(dof) + (1.0 - scale) * estimated_control_variate_charge(dof);
+    EXPECT_NEAR(conserved_charge(dof), expected, 1e-12 * std::abs(control_variate_charge(dof)));
+  }
 }
 
 TEST(ParticleOperations, UniformMaxwellianOnlyAppliesToListedSpecies) {

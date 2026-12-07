@@ -705,6 +705,7 @@ Variance Reduction:
     Strategy: string # (default = Euler Fluid)
     Use VR E Field: boolean # (default = false)
     Cell Limiting: string # (default = None)
+    Conserve VR Charge: boolean # (default = false)
     Uniform Maxwellian Moments: # (required for, and only allowed with, Strategy: Uniform Maxwellian)
         Number Density: float # [1/m^3]
         Bulk Velocity: [float, float, float] # [m/s]
@@ -734,6 +735,14 @@ The test is made per species and element, with $r_i = f_{LF}(x_i, v_i)/f_i$ for 
 
 The same decision applies to the charge and to all moments.
 For the charge, a degree of freedom is variance reduced only if every element it touches is.
+
+**``Conserve VR Charge``**: Make the total variance reduced charge equal the total PIC charge.
+In a single run the particles' estimate of the control variate charge, $\sum_i w_i q (f_{LF}/f_i)$, does not equal the deterministic contribution exactly as this is only satisfied in expectation.
+Hence, the variance reduced total charge is not conserved.
+With this option each species' estimate is scaled so that its total equals the control variate's integrated charge. 
+If a ``Cell Limiting`` strategy is applied, the correction is modified accordingly.
+The scale is a global ratio estimator, which adds a bias of order $1/N$ for $N$ particles of the species.
+This correction is only meaningful with ``Use VR E Field`` set to true, since a net variance reduced charge can be considered ghost charge that modifies the electric field.
 
 **``Uniform Maxwellian Moments``**: The number density, bulk velocity and temperature of the uniform Maxwellian.
 ``Bulk Velocity`` must have 3 components, as for the initial conditions; with ``Number of Velocity Dimensions`` $d < 3$,

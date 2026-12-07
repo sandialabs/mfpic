@@ -12,6 +12,10 @@ void IntegratedCharge::addCharge(const IntegratedCharge& charge_to_add) {
   integrated_charge_ += charge_to_add.integrated_charge_;
 }
 
+void IntegratedCharge::scale(const double factor) {
+  integrated_charge_ *= factor;
+}
+
 void IntegratedCharge::setIntegratedCharge(const mfem::Vector& integrated_charge) {
   integrated_charge_ = integrated_charge;
 }
