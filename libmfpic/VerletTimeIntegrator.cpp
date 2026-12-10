@@ -21,6 +21,7 @@ void VerletTimeIntegrator::advanceTimestep(
   ElectrostaticFieldState& particle_field_state,
   ElectrostaticFieldOperations& field_operations,
   IntegratedCharge& particle_charge,
+  double time,
   double dt) const
 {
   for (int i = 0; i < std::ssize(low_fidelity_operations); i++) {
@@ -31,7 +32,7 @@ void VerletTimeIntegrator::advanceTimestep(
     low_fidelity_state = operations.accelerate(dt/2, low_fidelity_state, field_state);
     low_fidelity_state = operations.move(dt, low_fidelity_state);
     low_fidelity_charge.addCharge(operations.assembleCharge(low_fidelity_state));
-    field_operations.fieldSolve(low_fidelity_field_states[i], low_fidelity_charge);
+    field_operations.fieldSolve(low_fidelity_field_states[i], low_fidelity_charge, time + dt);
   }
 
   particle_container = particle_operations.accelerate(dt/2, particle_container, particle_field_state);
@@ -50,7 +51,7 @@ void VerletTimeIntegrator::advanceTimestep(
   {
     particle_charge = particle_operations.assembleCharge(particle_container);
   }
-  field_operations.fieldSolve(particle_field_state, particle_charge);
+  field_operations.fieldSolve(particle_field_state, particle_charge, time + dt);
 
   for (int i = 0; i < std::ssize(low_fidelity_operations); i++) {
     const ElectrostaticFieldState& field_state = push_lf_with_particle_fields_ ? particle_field_state : low_fidelity_field_states[i];

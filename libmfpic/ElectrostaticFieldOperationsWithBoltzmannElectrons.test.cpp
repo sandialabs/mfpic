@@ -11,6 +11,29 @@
 
 using namespace mfpic;
 
+namespace {
+
+class BoundaryValueEqualsTime : public DirichletBoundaryConditions {
+public:
+  explicit BoundaryValueEqualsTime(Discretization& discretization) {
+    mfem::FiniteElementSpace& finite_element_space = discretization.getFeSpace();
+    mfem::Array<int> all_boundary_attributes(finite_element_space.GetMesh()->bdr_attributes.Max());
+    all_boundary_attributes = true;
+    finite_element_space.GetEssentialTrueDofs(all_boundary_attributes, boundary_dof_indices_);
+  }
+
+  mfem::Array<int> getDirichletBoundaryDofIndices() const override { return boundary_dof_indices_; }
+
+  void applyBoundaryConditions(mfem::GridFunction& solution, double time) const override {
+    solution.SetSubVector(boundary_dof_indices_, time);
+  }
+
+private:
+  mfem::Array<int> boundary_dof_indices_;
+};
+
+} // namespace
+
 TEST(ElectrostaticFieldOperationsWithBoltzmannElectrons, ZeroChargeAndZeroReferenceDensityWithNaturalBoundariesGivesZeroPotential) {
   constexpr int num_elems = 10;
   mfem::Mesh mesh = mfem::Mesh::MakeCartesian1D(num_elems);
@@ -28,7 +51,7 @@ TEST(ElectrostaticFieldOperationsWithBoltzmannElectrons, ZeroChargeAndZeroRefere
   ElectrostaticFieldState es_field_state(es_discretization);
   IntegratedCharge integrated_charge(es_discretization);
   integrated_charge.setIntegratedChargeValue(0.);
-  es_field_operations.fieldSolve(es_field_state, integrated_charge);
+  es_field_operations.fieldSolve(es_field_state, integrated_charge, 0.0);
 
   mfem::GridFunction potential = es_field_state.getPotential();
   mfem::ConstantCoefficient exact_potential(0.);
@@ -69,7 +92,7 @@ TEST(ElectrostaticFieldOperationsWithBoltzmannElectrons, BoltzmannElectronsSolve
     std::move(dirichlet_copy_1)
   );
   ElectrostaticFieldState state_without_boltzmann_electrons(es_discretization);
-  operations_without_boltzmann_electrons.fieldSolve(state_without_boltzmann_electrons, integrated_charge);
+  operations_without_boltzmann_electrons.fieldSolve(state_without_boltzmann_electrons, integrated_charge, 0.0);
 
   ElectrostaticFieldOperationsWithBoltzmannElectrons operations_with_boltzmann_electrons(
     es_discretization,
@@ -78,7 +101,7 @@ TEST(ElectrostaticFieldOperationsWithBoltzmannElectrons, BoltzmannElectronsSolve
     temperature
   );
   ElectrostaticFieldState state_with_boltzmann_electrons(es_discretization);
-  operations_with_boltzmann_electrons.fieldSolve(state_with_boltzmann_electrons, integrated_charge);
+  operations_with_boltzmann_electrons.fieldSolve(state_with_boltzmann_electrons, integrated_charge, 0.0);
 
   const mfem::GridFunction potential_without_boltzmann_electrons = state_without_boltzmann_electrons.getPotential();
   const mfem::GridFunction potential_with_boltzmann_electrons = state_with_boltzmann_electrons.getPotential();
@@ -121,7 +144,7 @@ TEST(ElectrostaticFieldOperationsWithBoltzmannElectrons, ZeroChargeWithDirichlet
   IntegratedCharge integrated_charge(es_discretization);
   integrated_charge.setIntegratedChargeValue(0.);
 
-  es_field_operations.fieldSolve(es_field_state, integrated_charge);
+  es_field_operations.fieldSolve(es_field_state, integrated_charge, 0.0);
 
   const mfem::GridFunction& potential = es_field_state.getPotential();
   const mfem::Vector expected_potential({0., -0.0414356, -0.0732684, -0.0957998, -0.109238, -0.113704,
@@ -170,11 +193,37 @@ TEST(ElectrostaticFieldOperationsWithBoltzmannElectrons, ConstantChargeWithDiric
   IntegratedCharge integrated_charge(es_discretization);
   integrated_charge.setIntegratedCharge(integrated_charge_linear_form);
 
-  es_field_operations.fieldSolve(es_field_state, integrated_charge);
+  es_field_operations.fieldSolve(es_field_state, integrated_charge, 0.0);
 
   const mfem::GridFunction& potential = es_field_state.getPotential();
   const mfem::Vector expected_potential({0., 0.0411263, 0.0726654, 0.0949505, 0.108224, 0.112632, 0.108224,
     0.0949505, 0.0726654, 0.0411264, 0.0});
   constexpr double relative_tolerance = 1.0e-3;
   ASSERT_NEAR(potential.DistanceTo(expected_potential) / expected_potential.Norml2(), 0.0, relative_tolerance);
+}
+
+TEST(ElectrostaticFieldOperationsWithBoltzmannElectrons, FieldSolvePassesTimeToBoundaryConditions) {
+  constexpr int num_elems = 10;
+  mfem::Mesh mesh = mfem::Mesh::MakeCartesian1D(num_elems);
+  constexpr int hgrad_order = 1;
+  Discretization es_discretization(&mesh, hgrad_order);
+  constexpr double reference_number_density = 0.0;
+  constexpr double one_electron_volt_temperature = constants::elementary_charge / constants::boltzmann_constant;
+  ElectrostaticFieldOperationsWithBoltzmannElectrons es_field_operations(
+    es_discretization,
+    std::make_unique<BoundaryValueEqualsTime>(es_discretization),
+    reference_number_density,
+    one_electron_volt_temperature
+  );
+
+  ElectrostaticFieldState es_field_state(es_discretization);
+  IntegratedCharge integrated_charge(es_discretization);
+  integrated_charge.setIntegratedChargeValue(0.);
+
+  constexpr double time = 2.5;
+  es_field_operations.fieldSolve(es_field_state, integrated_charge, time);
+
+  const mfem::GridFunction& potential = es_field_state.getPotential();
+  mfem::ConstantCoefficient exact_potential(time);
+  EXPECT_NEAR(potential.ComputeL2Error(exact_potential), 0.0, 1.0e-12);
 }

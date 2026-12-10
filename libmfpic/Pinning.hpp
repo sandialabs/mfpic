@@ -18,14 +18,15 @@ public:
    *
    * @return mfem::Array<int> - list of dof indices to pin
    */
-  mfem::Array<int> getDirichletBoundaryDofIndices() const override;
+  virtual mfem::Array<int> getDirichletBoundaryDofIndices() const override;
 
   /**
    * @brief Apply pinning to a GridFunction
    *
    * @param solution - which GridFunction to pin
+   * @param time - simulation time, unused because the pinned value is always zero
    */
-  void applyBoundaryConditions(mfem::GridFunction& solution) const override;
+  virtual void applyBoundaryConditions(mfem::GridFunction& solution, double time) const override;
 
   bool requiresRHSCompatibility() const override {return true;};
 

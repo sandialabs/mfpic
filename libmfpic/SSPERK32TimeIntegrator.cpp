@@ -15,6 +15,9 @@ constexpr double a21 = 11. / 24.;
 constexpr double b0 = 24. / 55.;
 constexpr double b1 =  1. /  5.;
 constexpr double b2 =  4. / 11.;
+
+constexpr double c1 = a10;
+constexpr double c2 = a20 + a21;
 }
 
 void SSPERK32TimeIntegrator::advanceTimestep(
@@ -28,6 +31,7 @@ void SSPERK32TimeIntegrator::advanceTimestep(
   ElectrostaticFieldState& /*field_state*/,
   ElectrostaticFieldOperations& field_operations,
   IntegratedCharge& /*integrated_charge*/,
+  double time,
   double dt) const
 {
   if (particle_container.numParticles() > 0) {
@@ -46,7 +50,7 @@ void SSPERK32TimeIntegrator::advanceTimestep(
     IntegratedCharge low_fidelity_charge_1(discretization_);
     low_fidelity_charge_1.addCharge(operations.assembleCharge(low_fidelity_state_1));
     ElectrostaticFieldState low_fidelity_field_state_1 = low_fidelity_field_states[i_lf_model];
-    field_operations.fieldSolve(low_fidelity_field_state_1, low_fidelity_charge_1);
+    field_operations.fieldSolve(low_fidelity_field_state_1, low_fidelity_charge_1, time + c1 * dt);
 
     LowFidelityState rhs_1 = operations.computeRHS(low_fidelity_state_1, low_fidelity_field_state_1);
 
@@ -57,7 +61,7 @@ void SSPERK32TimeIntegrator::advanceTimestep(
     IntegratedCharge low_fidelity_charge_2(discretization_);
     low_fidelity_charge_2.addCharge(operations.assembleCharge(low_fidelity_state_2));
     ElectrostaticFieldState low_fidelity_field_state_2 = low_fidelity_field_states[i_lf_model];
-    field_operations.fieldSolve(low_fidelity_field_state_2, low_fidelity_charge_2);
+    field_operations.fieldSolve(low_fidelity_field_state_2, low_fidelity_charge_2, time + c2 * dt);
 
     LowFidelityState rhs_2 = operations.computeRHS(low_fidelity_state_2, low_fidelity_field_state_2);
 
@@ -67,7 +71,7 @@ void SSPERK32TimeIntegrator::advanceTimestep(
 
     IntegratedCharge low_fidelity_charge(discretization_);
     low_fidelity_charge.addCharge(operations.assembleCharge(low_fidelity_state));
-    field_operations.fieldSolve(low_fidelity_field_states[i_lf_model], low_fidelity_charge);
+    field_operations.fieldSolve(low_fidelity_field_states[i_lf_model], low_fidelity_charge, time + dt);
   }
 }
 

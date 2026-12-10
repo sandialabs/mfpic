@@ -128,7 +128,7 @@ TEST(DirichletBoundaryConditionsConstant, ApplyingBoundaryConditionGivesCorrectV
   constexpr double initial_value = 5.6;
   potential = initial_value;
 
-  constant_dirichlet_bcs.applyBoundaryConditions(potential);
+  constant_dirichlet_bcs.applyBoundaryConditions(potential, 0.0);
 
   mfem::Array<int> dirichlet_dof_indices = constant_dirichlet_bcs.getDirichletBoundaryDofIndices();
   const int i_dof_dirichlet = dirichlet_dof_indices[0];

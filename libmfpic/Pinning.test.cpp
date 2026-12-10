@@ -35,7 +35,7 @@ TEST(Pinning, ApplyBoundaryConditionsSetsPinnedNodeToZero) {
   constexpr int index_of_pinned_node = 12;
   Pinning pinning(index_of_pinned_node);
 
-  pinning.applyBoundaryConditions(solution);
+  pinning.applyBoundaryConditions(solution, 0.0);
 
   mfem::Vector solution_at_nodes;
   solution.GetNodalValues(solution_at_nodes);
