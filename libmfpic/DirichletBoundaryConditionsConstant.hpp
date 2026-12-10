@@ -9,7 +9,7 @@ class DirichletBoundaryConditionsConstant : public DirichletBoundaryConditions {
 public:
   /**
    * @brief Construct a Constant Dirichlet Boundary Conditions
-   * 
+   *
    * @param boundary_attribute_to_dirichlet_value - map from boundary attribute to dirichlet value being set on that boundary
    * @param discretization - which finite element space will have boundary conditions applied
    *  This must be non const in order to get boundary dofs, but discretization should not be meaningfully changed.
@@ -20,18 +20,18 @@ public:
 
   /**
    * @brief Get a list of indices of dofs that need dirichlet boundaries applied
-   * 
+   *
    * @return mfem::Array<int> list of dof indices that need dirichlet boundaries applied
    */
-  mfem::Array<int> getDirichletBoundaryDofIndices() const;
+  virtual mfem::Array<int> getDirichletBoundaryDofIndices() const override;
 
   /**
    * @brief Apply boundary conditions to a grid function
-   * 
+   *
    * @param solution - grid function on which to apply boundary conditions
    * @param time - simulation time, unused because the values are constant
    */
-  void applyBoundaryConditions(mfem::GridFunction& solution, double time) const override;
+  virtual void applyBoundaryConditions(mfem::GridFunction& solution, double time) const override;
 
 private:
   /// list of indices that need dirichlet boundaries applied to
