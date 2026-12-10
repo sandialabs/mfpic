@@ -53,11 +53,16 @@ void ParticleContainer::cleanOutDeadParticles() {
 void ParticleContainer::sortByElementThenSpecies() {
   cleanOutDeadParticles();
 
-  const Particle& particle_with_max_element =
-    std::ranges::max(particle_list_, {}, [](const Particle& particle) {return particle.element;});
-  const int num_elements = particle_with_max_element.element + 1;
+  int num_elements = 0;
+  if (not particle_list_.empty()) {
+    const Particle& particle_with_max_element =
+      std::ranges::max(particle_list_, {}, [](const Particle& particle) {return particle.element;});
+    num_elements = particle_with_max_element.element + 1;
+  }
+  num_sorted_elements_ = num_elements;
 
   const int num_species = numSpecies();
+  num_sorted_species_ = num_species;
   auto flatten_element_species_index = [num_species](int element, int species_index) {
     return element * num_species + species_index;
   };

@@ -130,4 +130,57 @@ TEST(ParticleContainer, AllParticlesWithElementAndSpeciesActuallyHaveRequestedEl
   }
 }
 
+TEST(ParticleContainer, SortingEmptyContainerLeavesItEmpty) {
+  ParticleContainer empty;
+
+  empty.sortByElementThenSpecies();
+
+  EXPECT_EQ(empty.numParticles(), 0);
+  EXPECT_TRUE(empty.particlesWithElementAndSpecies(0, species_0).empty());
+}
+
+TEST(ParticleContainer, SortingRemovesDeadParticles) {
+  ParticleContainer particles;
+  particles.addParticle(Particle{.element = 1, .species = species_0, .is_alive = false});
+  particles.addParticle(Particle{.element = 0, .species = species_0});
+
+  particles.sortByElementThenSpecies();
+
+  EXPECT_EQ(particles.numParticles(), 1);
+  EXPECT_EQ(particles.particlesWithElementAndSpecies(0, species_0).size(), 1);
+}
+
+TEST(ParticleContainer, ParticlesWithElementAndSpeciesEmptyForElementsOutsideSortedRange) {
+  ParticleContainer particles;
+  particles.addParticle(Particle{.element = 1, .species = species_0});
+
+  particles.sortByElementThenSpecies();
+
+  EXPECT_TRUE(particles.particlesWithElementAndSpecies(-1, species_0).empty());
+  EXPECT_TRUE(particles.particlesWithElementAndSpecies(2, species_0).empty());
+}
+
+TEST(ParticleContainer, ParticlesWithElementAndSpeciesEmptyForSpeciesNeverInContainer) {
+  ParticleContainer particles;
+  particles.addParticle(Particle{.element = 0, .species = species_0});
+
+  particles.sortByElementThenSpecies();
+
+  EXPECT_TRUE(particles.particlesWithElementAndSpecies(0, species_1).empty());
+}
+
+TEST(ParticleContainer, ParticlesWithElementAndSpeciesUsesSpeciesCountFromSort) {
+  ParticleContainer particles;
+  particles.addParticle(Particle{.element = 1, .species = species_0});
+  particles.addParticle(Particle{.element = 0, .species = species_0});
+  particles.sortByElementThenSpecies();
+
+  particles.addParticle(Particle{.element = 2, .species = species_1});
+
+  ASSERT_TRUE(particles.isSortedByElementThenSpecies());
+  EXPECT_EQ(particles.particlesWithElementAndSpecies(0, species_0).size(), 1);
+  EXPECT_EQ(particles.particlesWithElementAndSpecies(1, species_0).size(), 1);
+  EXPECT_TRUE(particles.particlesWithElementAndSpecies(2, species_1).empty());
+}
+
 } // namespace

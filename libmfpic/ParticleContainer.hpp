@@ -72,19 +72,28 @@ public:
    * @param[in] species Species of particles for which to look.
    *
    * @returns A view of the requested particles, amenable to range-based for loops.
+   *          Empty if no particle had the element or species at the time of the sort.
    */
   decltype(auto) particlesWithElementAndSpecies(this auto& self, int element, const Species& species) {
     assert(self.isSortedByElementThenSpecies());
-    assert(element < (std::ssize(self.element_species_bins_) - 1) / self.numSpecies());
 
-    const int species_index = self.getSpeciesIndex_(species);
-    const int flattened_bin_index = element * self.numSpecies() + species_index;
-    const int element_species_bin_begin = self.element_species_bins_[flattened_bin_index];
-    const int element_species_bin_end = self.element_species_bins_[flattened_bin_index + 1];
-    return std::span(
-      std::next(self.particle_list_.begin(), element_species_bin_begin),
-      std::next(self.particle_list_.begin(), element_species_bin_end)
-    );
+    const int species_index = std::ranges::find(self.species_represented_by_these_particles_, species)
+      - self.species_represented_by_these_particles_.begin();
+    const bool element_was_sorted = 0 <= element and element < self.num_sorted_elements_;
+    const bool species_was_sorted = species_index < self.num_sorted_species_;
+    if (element_was_sorted and species_was_sorted) {
+      const int flattened_bin_index = element * self.num_sorted_species_ + species_index;
+      const int element_species_bin_begin = self.element_species_bins_[flattened_bin_index];
+      const int element_species_bin_end = self.element_species_bins_[flattened_bin_index + 1];
+      return std::span(
+        std::next(self.particle_list_.begin(), element_species_bin_begin),
+        std::next(self.particle_list_.begin(), element_species_bin_end)
+      );
+    }
+    else {
+      return std::span(self.particle_list_.begin(), self.particle_list_.begin());
+    }
+
   }
 
 private:
@@ -105,6 +114,12 @@ private:
 
   /// If container is sorted, indices representing bin edges in @a particle_list_ in which all particles have the same element and species.
   std::vector<int> element_species_bins_;
+
+  /// Number of elements binned in @a element_species_bins_ by the last sort.
+  int num_sorted_elements_ = 0;
+
+  /// Number of species binned in @a element_species_bins_ by the last sort.
+  int num_sorted_species_ = 0;
 };
 
 } // namespace mfpic
