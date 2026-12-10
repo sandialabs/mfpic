@@ -29,6 +29,7 @@ add_library(libmfpic
   ForwardEulerTimeIntegrator.cpp
   GenerateKappaVelocity.cpp
   GenerateMaxwellianVelocity.cpp
+  IsotropicElasticProcess.cpp
   KineticFluxBC.cpp
   MaxwellianInfluxBC.cpp
   IntegratedCharge.cpp
@@ -100,6 +101,7 @@ mfpic_unit_test(EulerFlux)
 mfpic_unit_test(GenerateKappaVelocity)
 mfpic_unit_test(GenerateMaxwellianVelocity)
 mfpic_unit_test(IntegratedCharge)
+mfpic_unit_test(IsotropicElasticProcess)
 mfpic_unit_test(LoadParticles)
 mfpic_unit_test(LowFidelityState)
 mfpic_unit_test(MaxwellianInfluxBC)
