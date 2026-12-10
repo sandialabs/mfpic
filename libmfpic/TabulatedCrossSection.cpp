@@ -2,6 +2,7 @@
 #include <libmfpic/TabulatedCrossSection.hpp>
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <iterator>
 #include <utility>
@@ -15,6 +16,8 @@ double centerOfMassEnergy(double relative_speed, double reduced_mass) {
 }
 
 double relativeSpeed(double energy, double reduced_mass) {
+  assert(reduced_mass > 0);
+  assert(energy >= 0);
   return std::sqrt(2.0 * energy / reduced_mass);
 }
 
