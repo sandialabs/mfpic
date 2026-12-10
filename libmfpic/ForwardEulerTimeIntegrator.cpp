@@ -17,6 +17,7 @@ void ForwardEulerTimeIntegrator::advanceTimestep(
   ElectrostaticFieldState& /*field_state*/,
   ElectrostaticFieldOperations& field_operations,
   IntegratedCharge& /*integrated_charge*/,
+  double time,
   double dt) const
 {
   if (particle_container.numParticles() > 0) {
@@ -31,7 +32,7 @@ void ForwardEulerTimeIntegrator::advanceTimestep(
 
     IntegratedCharge low_fidelity_charge(discretization_);
     low_fidelity_charge.addCharge(operations.assembleCharge(low_fidelity_state));
-    field_operations.fieldSolve(low_fidelity_field_states[i_lf_model], low_fidelity_charge);
+    field_operations.fieldSolve(low_fidelity_field_states[i_lf_model], low_fidelity_charge, time + dt);
   }
 }
 

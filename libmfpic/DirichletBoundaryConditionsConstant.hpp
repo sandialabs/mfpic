@@ -29,8 +29,9 @@ public:
    * @brief Apply boundary conditions to a grid function
    * 
    * @param solution - grid function on which to apply boundary conditions
+   * @param time - simulation time, unused because the values are constant
    */
-  void applyBoundaryConditions(mfem::GridFunction& solution) const;
+  void applyBoundaryConditions(mfem::GridFunction& solution, double time) const override;
 
 private:
   /// list of indices that need dirichlet boundaries applied to

@@ -37,8 +37,9 @@ public:
    *
    * @param field_state - where to store new field state, also initial guess for linear solver
    * @param charge_state - integrated charge for right hand side of system, \int_{\Omega} \rho \phi dV
+   * @param time - simulation time at which to evaluate the boundary conditions
    */
-  virtual void fieldSolve(ElectrostaticFieldState& field_state, const IntegratedCharge& charge_state) override;
+  virtual void fieldSolve(ElectrostaticFieldState& field_state, const IntegratedCharge& charge_state, double time) override;
 
 private:
   /// Vacuum permittivity.

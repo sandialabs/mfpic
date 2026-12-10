@@ -22,7 +22,7 @@ DirichletBoundaryConditionsConstant::DirichletBoundaryConditionsConstant(
 
 mfem::Array<int> DirichletBoundaryConditionsConstant::getDirichletBoundaryDofIndices() const { return dirichlet_dof_indices_; }
 
-void DirichletBoundaryConditionsConstant::applyBoundaryConditions(mfem::GridFunction& solution) const {
+void DirichletBoundaryConditionsConstant::applyBoundaryConditions(mfem::GridFunction& solution, double /*time*/) const {
   for (const auto & [boundary_attribute, dirichlet_value] : boundary_attribute_to_dirichlet_value_) {
     mfem::ConstantCoefficient constant_coefficient(dirichlet_value);
 

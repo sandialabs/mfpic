@@ -16,6 +16,25 @@ namespace {
 
 using namespace mfpic;
 
+class BoundaryValueEqualsTime : public DirichletBoundaryConditions {
+public:
+  explicit BoundaryValueEqualsTime(Discretization& discretization) {
+    mfem::FiniteElementSpace& finite_element_space = discretization.getFeSpace();
+    mfem::Array<int> all_boundary_attributes(finite_element_space.GetMesh()->bdr_attributes.Max());
+    all_boundary_attributes = true;
+    finite_element_space.GetEssentialTrueDofs(all_boundary_attributes, boundary_dof_indices_);
+  }
+
+  mfem::Array<int> getDirichletBoundaryDofIndices() const override { return boundary_dof_indices_; }
+
+  void applyBoundaryConditions(mfem::GridFunction& solution, double time) const override {
+    solution.SetSubVector(boundary_dof_indices_, time);
+  }
+
+private:
+  mfem::Array<int> boundary_dof_indices_;
+};
+
 TEST(ElectrostaticFieldOperations, ZeroChargeWithNaturalBoundariesGivesZeroPotential) {
   constexpr int num_elems = 10;
   mfem::Mesh mesh = mfem::Mesh::MakeCartesian1D(num_elems);
@@ -30,7 +49,7 @@ TEST(ElectrostaticFieldOperations, ZeroChargeWithNaturalBoundariesGivesZeroPoten
   IntegratedCharge integrated_charge(es_discretization);
   integrated_charge.setIntegratedChargeValue(0.);
 
-  es_field_operations.fieldSolve(es_field_state, integrated_charge);
+  es_field_operations.fieldSolve(es_field_state, integrated_charge, 0.0);
 
   mfem::GridFunction potential = es_field_state.getPotential();
   mfem::ConstantCoefficient exact_potential(0.);
@@ -68,7 +87,7 @@ TEST(ElectrostaticFieldOperations, ZeroChargeWithDirichletBoundariesGivesLinearP
   IntegratedCharge integrated_charge(es_discretization);
   integrated_charge.setIntegratedChargeValue(0.);
 
-  es_field_operations.fieldSolve(es_field_state, integrated_charge);
+  es_field_operations.fieldSolve(es_field_state, integrated_charge, 0.0);
 
   mfem::GridFunction potential = es_field_state.getPotential();
 
@@ -113,7 +132,7 @@ TEST(ElectrostaticFieldOperations, ConstantChargeGivesQuadraticPotential) {
   IntegratedCharge integrated_charge(es_discretization);
   integrated_charge.setIntegratedCharge(integrated_charge_linear_form);
 
-  es_field_operations.fieldSolve(es_field_state, integrated_charge);
+  es_field_operations.fieldSolve(es_field_state, integrated_charge, 0.0);
 
   mfem::GridFunction potential = es_field_state.getPotential();
   mfem::FunctionCoefficient exact_potential([](const mfem::Vector& x) -> mfem::real_t {
@@ -251,7 +270,7 @@ TEST(ElectrostaticFieldOperations, NoChargeErrorAfterPoissonSolveDirichlet) {
   IntegratedCharge integrated_charge(es_discretization);
   integrated_charge.setIntegratedCharge(integrated_charge_linear_form);
 
-  es_field_operations.fieldSolve(es_field_state, integrated_charge);
+  es_field_operations.fieldSolve(es_field_state, integrated_charge, 0.0);
 
   mfem::Vector integrated_ghost_charge = es_field_operations.computeIntegratedGhostCharge(es_field_state, integrated_charge);
   const mfem::Vector integrated_ghost_charge_interior = excludeBoundaryEntries(integrated_ghost_charge, dirichlet_dofs);
@@ -298,7 +317,7 @@ TEST(ElectrostaticFieldOperations, QuadraticOffsetGivesConstantChargeError) {
   IntegratedCharge integrated_charge(es_discretization);
   integrated_charge.setIntegratedCharge(integrated_charge_linear_form);
 
-  es_field_operations.fieldSolve(es_field_state, integrated_charge);
+  es_field_operations.fieldSolve(es_field_state, integrated_charge, 0.0);
 
   mfem::GridFunction& potential = es_field_state.getPotential();
   potential *= 2.;
@@ -344,7 +363,7 @@ TEST(ElectrostaticFieldOperations, NoChargeErrorAfterPoissonSolvePeriodic) {
   IntegratedCharge integrated_charge(es_discretization);
   integrated_charge.setIntegratedCharge(integrated_charge_linear_form);
 
-  es_field_operations.fieldSolve(es_field_state, integrated_charge);
+  es_field_operations.fieldSolve(es_field_state, integrated_charge, 0.0);
 
   mfem::Vector integrated_ghost_charge = es_field_operations.computeIntegratedGhostCharge(es_field_state, integrated_charge);
 
@@ -387,7 +406,7 @@ TEST(ElectrostaticFieldOperations, FieldSolveCorrectForPeriodicWithPinning) {
   IntegratedCharge integrated_charge(es_discretization);
   integrated_charge.setIntegratedCharge(integrated_charge_linear_form);
 
-  es_field_operations.fieldSolve(es_field_state, integrated_charge);
+  es_field_operations.fieldSolve(es_field_state, integrated_charge, 0.0);
 
   mfem::FunctionCoefficient exact_potential([](const mfem::Vector& x){
     const double x_pin = 0.;
@@ -467,6 +486,28 @@ TEST(ElectrostaticFieldOperations, CheckNullSpaceVectorIsOne) {
   es_field_operations.enforceCompatibilityOnIntegratedCharge(potential);
   EXPECT_NEAR(potential.Norml2(), 0., 1e-14);
 
+}
+
+
+TEST(ElectrostaticFieldOperations, FieldSolvePassesTimeToBoundaryConditions) {
+  constexpr int num_elems = 10;
+  mfem::Mesh mesh = mfem::Mesh::MakeCartesian1D(num_elems);
+  constexpr int hgrad_order = 1;
+  Discretization es_discretization(&mesh, hgrad_order);
+  ElectrostaticFieldOperations es_field_operations(
+    es_discretization,
+    std::make_unique<BoundaryValueEqualsTime>(es_discretization));
+
+  ElectrostaticFieldState es_field_state(es_discretization);
+  IntegratedCharge integrated_charge(es_discretization);
+  integrated_charge.setIntegratedChargeValue(0.);
+
+  constexpr double time = 2.5;
+  es_field_operations.fieldSolve(es_field_state, integrated_charge, time);
+
+  const mfem::GridFunction& potential = es_field_state.getPotential();
+  mfem::ConstantCoefficient exact_potential(time);
+  EXPECT_NEAR(potential.ComputeL2Error(exact_potential), 0.0, 1.0e-12);
 }
 
 }

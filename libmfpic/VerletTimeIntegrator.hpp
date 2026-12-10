@@ -31,6 +31,7 @@ public:
    * @param[in] collision_operations Vector of \ref CollisionOperations that handles collisoins.
    * @param[inout] particle_field_state Particle \ref ElectrostaticFieldState to be updated
    * @param field_operations \ref ElectrostaticFieldOperations that form right-hand-side contributions
+   * @param time Simulation time at the start of the step
    * @param dt Time step
    */
   virtual void advanceTimestep(
@@ -44,6 +45,7 @@ public:
     ElectrostaticFieldState& field_state,
     ElectrostaticFieldOperations& field_operations,
     IntegratedCharge& integrated_charge,
+    double time,
     double dt) const override;
 
 private:

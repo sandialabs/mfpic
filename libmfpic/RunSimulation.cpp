@@ -201,9 +201,10 @@ void runSimulation(int argc, char* argv[]) {
     species_map
   );
 
+  constexpr double initial_time = 0.0;
   for (int i = 0; i < std::ssize(low_fidelity_field_states); ++i) {
     IntegratedCharge low_fidelity_integrated_charge = low_fidelity_operations[i]->assembleCharge(low_fidelity_states[i]);
-    electrostatic_field_operations->fieldSolve(low_fidelity_field_states[i], low_fidelity_integrated_charge);
+    electrostatic_field_operations->fieldSolve(low_fidelity_field_states[i], low_fidelity_integrated_charge, initial_time);
   }
 
   IntegratedCharge particle_charge(electrostatic_discretization);
@@ -219,7 +220,7 @@ void runSimulation(int argc, char* argv[]) {
     particle_charge = particle_operations.assembleCharge(particle_container);
   }
 
-  electrostatic_field_operations->fieldSolve(particle_electrostatic_field_state, particle_charge);
+  electrostatic_field_operations->fieldSolve(particle_electrostatic_field_state, particle_charge, initial_time);
 
   std::optional<MeshDataWriter> mesh_data_writer;
   if (output_parameters.output_mesh_data) {
@@ -272,6 +273,7 @@ void runSimulation(int argc, char* argv[]) {
       particle_electrostatic_field_state,
       *electrostatic_field_operations,
       particle_charge,
+      begin_time,
       timestep_size
     );
 

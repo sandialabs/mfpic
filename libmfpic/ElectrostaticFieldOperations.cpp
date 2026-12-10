@@ -28,10 +28,14 @@ ElectrostaticFieldOperations::ElectrostaticFieldOperations(
   }
 }
 
-void ElectrostaticFieldOperations::fieldSolve(ElectrostaticFieldState& field_state, const IntegratedCharge& charge_state) {
+void ElectrostaticFieldOperations::fieldSolve(
+  ElectrostaticFieldState& field_state,
+  const IntegratedCharge& charge_state,
+  double time
+) {
   mfem::GridFunction potential = field_state.getPotential();
 
-  dirichlet_boundary_conditions_->applyBoundaryConditions(potential);
+  dirichlet_boundary_conditions_->applyBoundaryConditions(potential, time);
 
   mfem::Vector integrated_charge_vector = charge_state.getIntegratedCharge();
 
