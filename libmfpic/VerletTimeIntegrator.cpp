@@ -63,8 +63,20 @@ void VerletTimeIntegrator::advanceTimestep(
 
   particle_container = particle_operations.accelerate(dt/2, particle_container, particle_field_state);
 
+  const LowFidelityState* first_low_fidelity_state = nullptr;
+  const LowFidelityOperations* first_low_fidelity_operations = nullptr;
+  if (not low_fidelity_states.empty()) {
+    first_low_fidelity_state = &low_fidelity_states[0];
+    first_low_fidelity_operations = low_fidelity_operations[0].get();
+  }
   for (const std::unique_ptr<CollisionOperations>& collision_operator : collision_operations) {
-    collision_operator->performCollisions(dt, generator, particle_container, particle_operations);
+    collision_operator->performCollisions(
+      dt,
+      generator,
+      particle_container,
+      particle_operations,
+      first_low_fidelity_state,
+      first_low_fidelity_operations);
   }
 }
 

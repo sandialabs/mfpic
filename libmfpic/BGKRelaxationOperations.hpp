@@ -32,12 +32,17 @@ public:
    * @param[in,out] generator           Random number generator.
    * @param[in,out] particles           Particles to which to apply collision operator.
    * @param[in,out] particle_operations Particle operations.
+   * @param[in]     low_fidelity_state      Low-fidelity state used as the variance reduction control variate
+   *                                        for Strategy: Euler Fluid, or nullptr if there is none.
+   * @param[in]     low_fidelity_operations Operations for \p low_fidelity_state, or nullptr if there is none.
    */
   virtual void performCollisions(
     double dt,
     RandomNumberGenerator& generator,
     ParticleContainer& particles,
-    ParticleOperations& particle_operations
+    ParticleOperations& particle_operations,
+    const LowFidelityState* low_fidelity_state,
+    const LowFidelityOperations* low_fidelity_operations
   ) const override;
 
 private:

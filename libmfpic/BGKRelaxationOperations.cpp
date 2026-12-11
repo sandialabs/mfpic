@@ -15,7 +15,9 @@ void BGKRelaxationOperations::performCollisions(
   double dt,
   RandomNumberGenerator& generator,
   ParticleContainer& particles,
-  ParticleOperations& particle_operations
+  ParticleOperations& particle_operations,
+  const LowFidelityState* /*low_fidelity_state*/,
+  const LowFidelityOperations* /*low_fidelity_operations*/
 ) const {
 
   //TODO: Collisions with variance reduced or standard moments?
