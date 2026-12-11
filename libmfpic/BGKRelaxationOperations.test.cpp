@@ -1,5 +1,8 @@
 #include <libmfpic/BGKRelaxationOperations.hpp>
+#include <libmfpic/BuildVarianceReductionParametersFromYaml.hpp>
+#include <libmfpic/Constants.hpp>
 #include <libmfpic/Discretization.hpp>
+#include <libmfpic/Euler.hpp>
 #include <libmfpic/ParticleOperations.hpp>
 #include <libmfpic/ReflectingParticleBoundary.hpp>
 
@@ -169,6 +172,70 @@ TEST(BGKRelaxationOperations, MomentsAreApproximatelyConservedWhenAllParticlesRe
   double unrelaxed_temperature = computed_unrelaxed_temperature.at(default_species)[0];
   double relaxed_temperature = computed_relaxed_temperature.at(default_species)[0];
   EXPECT_NEAR(relaxed_temperature, unrelaxed_temperature, relative_tolerance*unrelaxed_temperature);
+}
+
+TEST(BGKRelaxationOperations, RelaxedParticlesUseVarianceReducedMomentsWhenRequested) {
+  Discretization discretization(&mesh, order);
+  ParticleOperations particle_operations(
+    discretization,
+    empty_particle_boundary_factory_list,
+    default_reflecting_particle_boundary_factory,
+    one_species
+  );
+  VarianceReductionParameters variance_reduction_parameters;
+  variance_reduction_parameters.strategy = VarianceReductionParameters::Strategy::UniformMaxwellian;
+  variance_reduction_parameters.reference_number_density = 10.0;
+  variance_reduction_parameters.reference_bulk_velocity = {300.0, 400.0, 300.0};
+  variance_reduction_parameters.reference_temperature = 2.5e5 * default_species.mass / constants::boltzmann_constant;
+  variance_reduction_parameters.use_variance_reduced_bgk_moments = true;
+  particle_operations.setVarianceReductionParameters(variance_reduction_parameters);
+
+  const mfem::Vector reference_primitive_state {
+    variance_reduction_parameters.reference_number_density,
+    variance_reduction_parameters.reference_bulk_velocity[0],
+    variance_reduction_parameters.reference_bulk_velocity[1],
+    variance_reduction_parameters.reference_bulk_velocity[2],
+    variance_reduction_parameters.reference_temperature};
+
+  // Particles carry twice the reference phase-space density, so the variance reduced moments differ from the PIC ones
+  ParticleContainer unrelaxed_particles;
+  for (const mfem::Vector& velocity : {mfem::Vector{100, 200, 300}, mfem::Vector{142, 834, 123}, mfem::Vector{721, 175, 435}}) {
+    const double distribution_function_value = 2.0 * euler::evaluateMaxwellian(reference_primitive_state, velocity, default_species);
+    unrelaxed_particles.addParticle(Particle{
+      .velocity=velocity,
+      .species=default_species,
+      .weight=1.0,
+      .particle_distribution_function_value=distribution_function_value});
+  }
+
+  const ParticleMoments pic_moments = particle_operations.getParticleMoments(unrelaxed_particles);
+  const ParticleMoments variance_reduced_moments = particle_operations.getVarianceReducedParticleMoments(unrelaxed_particles, true);
+  auto primitive_state_in_first_element = [](const ParticleMoments& moments) {
+    return mfem::Vector {
+      moments.number_density.at(default_species)(0),
+      moments.bulk_velocity.at(default_species)(0, 0),
+      moments.bulk_velocity.at(default_species)(1, 0),
+      moments.bulk_velocity.at(default_species)(2, 0),
+      moments.temperature.at(default_species)(0)};
+  };
+  const mfem::Vector pic_primitive_state = primitive_state_in_first_element(pic_moments);
+  const mfem::Vector variance_reduced_primitive_state = primitive_state_in_first_element(variance_reduced_moments);
+  ASSERT_THAT(variance_reduced_primitive_state(0), Not(DoubleNear(pic_primitive_state(0), 1.0e-6 * pic_primitive_state(0))));
+
+  ParticleContainer relaxed_particles = unrelaxed_particles;
+  constexpr double collision_frequency = 1.0;
+  BGKRelaxationOperations relaxer(collision_frequency, default_species);
+  constexpr double dt = 1.0e15 / collision_frequency;
+  RandomNumberGenerator generator;
+  relaxer.performCollisions(dt, generator, relaxed_particles, particle_operations, nullptr, nullptr);
+
+  ASSERT_EQ(unrelaxed_particles.numParticles(), relaxed_particles.numParticles());
+  for (const Particle& relaxed_particle : relaxed_particles) {
+    const double expected_value = euler::evaluateMaxwellian(variance_reduced_primitive_state, relaxed_particle.velocity, default_species);
+    const double pic_value = euler::evaluateMaxwellian(pic_primitive_state, relaxed_particle.velocity, default_species);
+    EXPECT_THAT(relaxed_particle.particle_distribution_function_value, DoubleNear(expected_value, 1.0e-12 * expected_value));
+    EXPECT_THAT(relaxed_particle.particle_distribution_function_value, Not(DoubleNear(pic_value, 1.0e-6 * pic_value)));
+  }
 }
 
 } // namespace
