@@ -19,6 +19,7 @@ Uniform Maxwellian Moments:
   Bulk Velocity: [53920.183,620.1988,28.190]
   Temperature: 53290.201
 Use VR E Field: true
+Use VR BGK Moments: true
 Cell Limiting: Variance
 Conserve VR Charge: true
   )";
@@ -29,6 +30,7 @@ Conserve VR Charge: true
   EXPECT_EQ(params.strategy,VarianceReductionParameters::Strategy::UniformMaxwellian);
   EXPECT_EQ(params.cell_limiting,VarianceReductionParameters::CellLimiting::Variance);
   EXPECT_EQ(params.use_variance_reduced_electric_field,true);
+  EXPECT_EQ(params.use_variance_reduced_bgk_moments,true);
   EXPECT_EQ(params.conserve_variance_reduced_charge,true);
   EXPECT_EQ(params.reference_number_density,9320.59320);
   EXPECT_EQ(params.reference_bulk_velocity[0],53920.183);
@@ -62,6 +64,7 @@ TEST(BuildVarianceReductionParametersFromYaml, DefaultsAreEulerFluidWithoutCellL
   EXPECT_EQ(params.strategy, VarianceReductionParameters::Strategy::EulerFluid);
   EXPECT_EQ(params.cell_limiting, VarianceReductionParameters::CellLimiting::None);
   EXPECT_FALSE(params.conserve_variance_reduced_charge);
+  EXPECT_FALSE(params.use_variance_reduced_bgk_moments);
 }
 
 TEST(BuildVarianceReductionParametersFromYaml, CellLimitingOptionsAreParsed) {
