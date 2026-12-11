@@ -34,6 +34,7 @@ struct VarianceReductionParameters
   std::vector<std::string> reference_species;
   CellLimiting cell_limiting = CellLimiting::None;
   bool use_variance_reduced_electric_field = false;
+  bool use_variance_reduced_bgk_moments = false;
   bool conserve_variance_reduced_charge = false;
 };
 
