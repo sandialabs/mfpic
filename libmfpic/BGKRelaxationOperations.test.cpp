@@ -42,7 +42,7 @@ TEST(BGKRelaxationOperations, NothingHappensToParticlesWhenTimestepIsSmallCompar
   BGKRelaxationOperations relaxer(collision_frequency, default_species);
   constexpr double dt = 1.0e-15 / collision_frequency;
   RandomNumberGenerator generator;
-  relaxer.performCollisions(dt, generator, relaxed_particles, particle_operations);
+  relaxer.performCollisions(dt, generator, relaxed_particles, particle_operations, nullptr, nullptr);
 
   ASSERT_EQ(unrelaxed_particles.numParticles(), relaxed_particles.numParticles());
   for (const auto [unrelaxed_particle, relaxed_particle] : std::views::zip(unrelaxed_particles, relaxed_particles)) {
@@ -72,7 +72,7 @@ TEST(BGKRelaxationOperations, EveryParticleRelaxesWhenTimestepIsLargeComparedToM
   BGKRelaxationOperations relaxer(collision_frequency, default_species);
   constexpr double dt = 1.0e15 / collision_frequency;
   RandomNumberGenerator generator;
-  relaxer.performCollisions(dt, generator, relaxed_particles, particle_operations);
+  relaxer.performCollisions(dt, generator, relaxed_particles, particle_operations, nullptr, nullptr);
 
   ASSERT_EQ(unrelaxed_particles.numParticles(), relaxed_particles.numParticles());
   for (const auto [unrelaxed_particle, relaxed_particle] : std::views::zip(unrelaxed_particles, relaxed_particles)) {
@@ -103,7 +103,7 @@ TEST(BGKRelaxationOperations, FractionOfRelaxedParticlesIsAsExpected) {
   BGKRelaxationOperations relaxer(collision_frequency, default_species);
   constexpr double dt = 1.0 / collision_frequency;
   RandomNumberGenerator generator;
-  relaxer.performCollisions(dt, generator, relaxed_particles, particle_operations);
+  relaxer.performCollisions(dt, generator, relaxed_particles, particle_operations, nullptr, nullptr);
 
   ASSERT_EQ(unrelaxed_particles.numParticles(), relaxed_particles.numParticles());
   int num_relaxed_particles = 0;
@@ -143,7 +143,7 @@ TEST(BGKRelaxationOperations, MomentsAreApproximatelyConservedWhenAllParticlesRe
   BGKRelaxationOperations relaxer(collision_frequency, default_species);
   constexpr double dt = 1.0e15 / collision_frequency;
   RandomNumberGenerator generator;
-  relaxer.performCollisions(dt, generator, relaxed_particles, particle_operations);
+  relaxer.performCollisions(dt, generator, relaxed_particles, particle_operations, nullptr, nullptr);
 
   ParticleMoments unrelaxed_particle_moments = particle_operations.getParticleMoments(unrelaxed_particles);
   auto computed_unrelaxed_number_density = unrelaxed_particle_moments.number_density;
