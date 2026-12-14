@@ -66,7 +66,7 @@ void ElectrostaticFieldOperations::fieldSolve(
 
 double ElectrostaticFieldOperations::fieldEnergy(const ElectrostaticFieldState& field_state) const {
   const mfem::GridFunction& potential = field_state.getPotential();
-  return 0.5 * electrostatic_bilinear_form_.InnerProduct(potential, potential);
+  return 0.5 * unconstrained_eps_laplace_matrix_.InnerProduct(potential, potential);
 }
 
 mfem::Vector ElectrostaticFieldOperations::computeIntegratedGhostCharge(
@@ -78,7 +78,7 @@ mfem::Vector ElectrostaticFieldOperations::computeIntegratedGhostCharge(
 
   mfem::Vector integrated_ghost_charge(potential.Size());
 
-  electrostatic_bilinear_form_.FullMult(potential, integrated_ghost_charge);
+  unconstrained_eps_laplace_matrix_.Mult(potential, integrated_ghost_charge);
   integrated_ghost_charge.Add(-1., integrated_charge_vector);
 
   return integrated_ghost_charge;
