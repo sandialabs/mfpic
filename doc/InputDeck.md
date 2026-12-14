@@ -726,8 +726,6 @@ Variance Reduction:
 
 **``Use VR BGK Moments``**: Form the equilibrium Maxwellian of any ``BGK Relaxation`` collisions from the variance reduced
 number density, bulk velocity and temperature instead of the standard PIC moments.
-Note that the variance reduced number density and temperature are not guaranteed to be positive,
-and there is currently no fallback to the standard PIC moments when they are not.
 
 **``Cell Limiting``**: Where the control variate is too far from the particles' distribution, fall back to standard PIC.
 The test is made per species and element, with $r_i = f_{LF}(x_i, v_i)/f_i$ for the particles $i$ of that species in the element:
