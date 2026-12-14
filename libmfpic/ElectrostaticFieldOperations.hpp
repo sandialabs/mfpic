@@ -95,6 +95,9 @@ private:
   /// bilinear form for electrostatic system, -eps Laplace or eps (grad potential, grad phi)
   mfem::BilinearForm electrostatic_bilinear_form_;
 
+  /// Copy of the assembled -eps Laplace matrix before any boundary conditions are eliminated.
+  mfem::SparseMatrix unconstrained_eps_laplace_matrix_;
+
   /// -eps Laplace operator assembled into matrix
   mfem::SparseMatrix negative_eps_laplace_matrix_;
 
