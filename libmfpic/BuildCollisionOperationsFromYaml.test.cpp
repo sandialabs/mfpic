@@ -97,4 +97,23 @@ TEST(BuildCollisionOperationsFromYaml, NegativeCollisionFrequencyInBGKRelaxation
   ));
 }
 
+TEST(BuildCollisionOperationsFromYaml, BGKRelaxationAcceptsEachDistributionFunctionUpdate) {
+  for (const std::string update : {"Reset", "Likelihood Ratio"}) {
+    const std::string yaml = R"(
+- BGK Relaxation:
+    Species: electron
+    Collision Frequency: 0.1
+    Distribution Function Update: )" + update;
+    const YAML::Node collisions_nodes = YAML::Load(yaml);
+
+    std::vector<std::unique_ptr<CollisionOperations>> collision_operations = buildCollisionOperationsFromYaml(
+      collisions_nodes,
+      species_map_with_electron
+    );
+
+    EXPECT_EQ(std::ssize(collision_operations), 1) << update;
+  }
+}
+
+
 } // namespace

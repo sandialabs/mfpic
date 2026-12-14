@@ -18,12 +18,30 @@ namespace mfpic {
 class BGKRelaxationOperations : public CollisionOperations {
 public:
   /**
+   * @brief How a relaxed particle's stored distribution function value \f$ f_i \f$ is updated.
+   *
+   * A relaxed particle keeps its position and draws a new velocity \f$ v' \f$ from the normalized
+   * cell Maxwellian \f$ \hat M_K \f$. With number density \f$ n_K \f$:
+   * - Reset: \f$ f_i \leftarrow n_K \hat M_K(v') \f$.
+   * - LikelihoodRatio: \f$ f_i \leftarrow f_i \hat M_K(v') / \hat M_K(v) \f$.
+   */
+  enum class DistributionFunctionUpdate {
+    Reset,
+    LikelihoodRatio
+  };
+
+  /**
    * @brief Ctor.
    *
-   * @param[in] collision_frequency Collision frequency \f$ \nu \f$.
-   * @param[in] species_to_relax    Species to which to apply the BGK operator.
+   * @param[in] collision_frequency            Collision frequency \f$ \nu \f$.
+   * @param[in] species_to_relax               Species to which to apply the BGK operator.
+   * @param[in] distribution_function_update   How relaxed particles update their stored distribution function value.
    */
-  BGKRelaxationOperations(double collision_frequency, const Species& species_to_relax);
+  BGKRelaxationOperations(
+    double collision_frequency,
+    const Species& species_to_relax,
+    DistributionFunctionUpdate distribution_function_update = DistributionFunctionUpdate::Reset
+  );
 
   /**
    * @brief Apply the collision operator to the particles in place.
@@ -51,6 +69,9 @@ private:
 
   /// Species to which to apply the BGK operator.
   const Species species_to_relax_;
+
+  /// How relaxed particles update their stored distribution function value.
+  const DistributionFunctionUpdate distribution_function_update_;
 };
 
 } // namespace mfpic
