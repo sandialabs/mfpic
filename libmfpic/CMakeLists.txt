@@ -47,6 +47,7 @@ add_library(libmfpic
   ParticleContainer.cpp
   ParticleOperations.cpp
   PeriodicParticleBoundary.cpp
+  ReadTwoColumnData.cpp
   ReflectingParticleBoundary.cpp
   RunSimulation.cpp
   SourcesFactory.cpp
@@ -114,6 +115,7 @@ mfpic_unit_test(MFEMHelpers)
 mfpic_unit_test(ParseHelpers)
 mfpic_unit_test(ParticleContainer)
 mfpic_unit_test(ParticleOperations)
+mfpic_unit_test(ReadTwoColumnData)
 mfpic_unit_test(ReflectingParticleBoundary)
 mfpic_unit_test(SourcesFactory)
 mfpic_unit_test(TabulatedCrossSection)
