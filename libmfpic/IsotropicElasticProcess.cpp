@@ -1,6 +1,5 @@
 #include <libmfpic/IsotropicElasticProcess.hpp>
 
-#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <numbers>
