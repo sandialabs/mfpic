@@ -1,10 +1,11 @@
 #include "libmfpic/IntegratedCharge.hpp"
 #include <libmfpic/Constants.hpp>
-#include <libmfpic/DirichletBoundaryConditionsConstant.hpp>
+#include <libmfpic/ConstantDirichletBoundaryCondition.hpp>
+#include <libmfpic/DirichletBoundaryConditions.hpp>
 #include <libmfpic/ElectrostaticFieldOperationsWithBoltzmannElectrons.hpp>
 #include <libmfpic/ElectrostaticFieldState.hpp>
 #include <libmfpic/MeshUtilities.hpp>
-#include <libmfpic/Pinning.hpp>
+#include <libmfpic/DirichletBoundaryConditions.hpp>
 
 #include <gtest/gtest.h>
 #include <mfem/mfem.hpp>
@@ -13,24 +14,22 @@ using namespace mfpic;
 
 namespace {
 
-class BoundaryValueEqualsTime : public DirichletBoundaryConditions {
+class BoundaryConditionEqualsTime : public DirichletBoundaryCondition {
 public:
-  explicit BoundaryValueEqualsTime(Discretization& discretization) {
-    mfem::FiniteElementSpace& finite_element_space = discretization.getFeSpace();
-    mfem::Array<int> all_boundary_attributes(finite_element_space.GetMesh()->bdr_attributes.Max());
-    all_boundary_attributes = true;
-    finite_element_space.GetEssentialTrueDofs(all_boundary_attributes, boundary_dof_indices_);
+  void apply(mfem::GridFunction& solution, const mfem::Array<int>& boundary_attribute_marker, double time) const override {
+    mfem::ConstantCoefficient time_coefficient(time);
+    solution.ProjectBdrCoefficient(time_coefficient, boundary_attribute_marker);
   }
-
-  mfem::Array<int> getDirichletBoundaryDofIndices() const override { return boundary_dof_indices_; }
-
-  void applyBoundaryConditions(mfem::GridFunction& solution, double time) const override {
-    solution.SetSubVector(boundary_dof_indices_, time);
-  }
-
-private:
-  mfem::Array<int> boundary_dof_indices_;
 };
+
+std::unique_ptr<DirichletBoundaryConditions> boundaryConditionsEqualToTimeOnAllBoundaries(Discretization& discretization) {
+  BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_boundary_condition;
+  const auto boundary_condition_equals_time = std::make_shared<BoundaryConditionEqualsTime>();
+  for (const int boundary_attribute : discretization.getFeSpace().GetMesh()->bdr_attributes) {
+    boundary_attribute_to_dirichlet_boundary_condition[boundary_attribute] = boundary_condition_equals_time;
+  }
+  return std::make_unique<DirichletBoundaryConditions>(boundary_attribute_to_dirichlet_boundary_condition, discretization);
+}
 
 } // namespace
 
@@ -43,7 +42,7 @@ TEST(ElectrostaticFieldOperationsWithBoltzmannElectrons, ZeroChargeAndZeroRefere
   constexpr double temperature = 1.0;
   mfpic::ElectrostaticFieldOperationsWithBoltzmannElectrons es_field_operations(
     es_discretization,
-    std::make_unique<Pinning>(),
+    std::make_unique<DirichletBoundaryConditions>(BoundaryAttributeToDirichletBoundaryCondition{}, es_discretization),
     reference_number_density,
     temperature
   );
@@ -79,13 +78,13 @@ TEST(ElectrostaticFieldOperationsWithBoltzmannElectrons, BoltzmannElectronsSolve
   const int right_boundary_attribute = side_name_to_boundary_attribute["right"];
   const double left_boundary_value = 2.1;
   const double right_boundary_value = 3.4;
-  std::unordered_map<int, double> boundary_attribute_to_dirichlet_value{
-    {left_boundary_attribute, left_boundary_value},
-    {right_boundary_attribute, right_boundary_value}};
-  auto dirichlet_bcs = DirichletBoundaryConditionsConstant(
+  BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_value{
+    {left_boundary_attribute, std::make_shared<ConstantDirichletBoundaryCondition>(left_boundary_value)},
+    {right_boundary_attribute, std::make_shared<ConstantDirichletBoundaryCondition>(right_boundary_value)}};
+  auto dirichlet_bcs = DirichletBoundaryConditions(
     boundary_attribute_to_dirichlet_value, es_discretization);
-  auto dirichlet_copy_1 = std::make_unique<DirichletBoundaryConditionsConstant>(dirichlet_bcs);
-  auto dirichlet_copy_2 = std::make_unique<DirichletBoundaryConditionsConstant>(dirichlet_bcs);
+  auto dirichlet_copy_1 = std::make_unique<DirichletBoundaryConditions>(dirichlet_bcs);
+  auto dirichlet_copy_2 = std::make_unique<DirichletBoundaryConditions>(dirichlet_bcs);
 
   mfpic::ElectrostaticFieldOperations operations_without_boltzmann_electrons(
     es_discretization,
@@ -126,10 +125,10 @@ TEST(ElectrostaticFieldOperationsWithBoltzmannElectrons, ZeroChargeWithDirichlet
     mesh.Dimension());
   const int left_boundary_attribute = side_name_to_boundary_attribute["left"];
   const int right_boundary_attribute = side_name_to_boundary_attribute["right"];
-  std::unordered_map<int, double> boundary_attribute_to_dirichlet_value{
-    {left_boundary_attribute, 0.},
-    {right_boundary_attribute, 0.}};
-  auto dirichlet_bcs = std::make_unique<DirichletBoundaryConditionsConstant>(
+  BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_value{
+    {left_boundary_attribute, std::make_shared<ConstantDirichletBoundaryCondition>(0.)},
+    {right_boundary_attribute, std::make_shared<ConstantDirichletBoundaryCondition>(0.)}};
+  auto dirichlet_bcs = std::make_unique<DirichletBoundaryConditions>(
     boundary_attribute_to_dirichlet_value, es_discretization);
   constexpr double reference_number_density = constants::permittivity / constants::elementary_charge;
   constexpr double temperature = constants::elementary_charge / constants::boltzmann_constant;
@@ -171,10 +170,10 @@ TEST(ElectrostaticFieldOperationsWithBoltzmannElectrons, ConstantChargeWithDiric
     mesh.Dimension());
   const int left_boundary_attribute = side_name_to_boundary_attribute["left"];
   const int right_boundary_attribute = side_name_to_boundary_attribute["right"];
-  std::unordered_map<int, double> boundary_attribute_to_dirichlet_value{
-    {left_boundary_attribute, 0.},
-    {right_boundary_attribute, 0.}};
-  auto dirichlet_bcs = std::make_unique<DirichletBoundaryConditionsConstant>(
+  BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_value{
+    {left_boundary_attribute, std::make_shared<ConstantDirichletBoundaryCondition>(0.)},
+    {right_boundary_attribute, std::make_shared<ConstantDirichletBoundaryCondition>(0.)}};
+  auto dirichlet_bcs = std::make_unique<DirichletBoundaryConditions>(
     boundary_attribute_to_dirichlet_value, es_discretization);
   constexpr double reference_number_density = constants::permittivity / constants::elementary_charge;
   constexpr double temperature = constants::elementary_charge / constants::boltzmann_constant;
@@ -211,7 +210,7 @@ TEST(ElectrostaticFieldOperationsWithBoltzmannElectrons, FieldSolvePassesTimeToB
   constexpr double one_electron_volt_temperature = constants::elementary_charge / constants::boltzmann_constant;
   ElectrostaticFieldOperationsWithBoltzmannElectrons es_field_operations(
     es_discretization,
-    std::make_unique<BoundaryValueEqualsTime>(es_discretization),
+    boundaryConditionsEqualToTimeOnAllBoundaries(es_discretization),
     reference_number_density,
     one_electron_volt_temperature
   );

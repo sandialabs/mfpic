@@ -63,10 +63,10 @@ void runSimulation(int argc, char* argv[]) {
   Discretization electrostatic_discretization(mesh.get(), electrostatic_basis_order);
 
   const int mesh_dimension = mesh->Dimension();
-  std::unordered_map<int, double> boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletValueFromYAML(
-    fields["Boundary Conditions"], mesh_dimension);
-  std::unique_ptr<DirichletBoundaryConditions> dirichlet_bcs = buildDirichletBoundaryConditions(
-    boundary_attribute_to_dirichlet_value, electrostatic_discretization);
+  const BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_boundary_condition =
+    buildBoundaryAttributeToDirichletBoundaryConditionFromYAML(fields["Boundary Conditions"], mesh_dimension);
+  auto dirichlet_bcs = std::make_unique<DirichletBoundaryConditions>(
+    boundary_attribute_to_dirichlet_boundary_condition, electrostatic_discretization);
 
   std::unique_ptr<ElectrostaticFieldOperations> electrostatic_field_operations = buildElectrostaticFieldOperationsFromYaml(
     fields,

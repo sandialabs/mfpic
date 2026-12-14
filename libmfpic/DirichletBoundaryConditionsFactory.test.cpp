@@ -1,9 +1,6 @@
-#include <libmfpic/DirichletBoundaryConditions.hpp>
-#include <libmfpic/DirichletBoundaryConditionsConstant.hpp>
+#include <libmfpic/ConstantDirichletBoundaryCondition.hpp>
 #include <libmfpic/DirichletBoundaryConditionsFactory.hpp>
-#include <libmfpic/Discretization.hpp>
 #include <libmfpic/MeshUtilities.hpp>
-#include <libmfpic/Pinning.hpp>
 
 #include <mfem/mfem.hpp>
 
@@ -15,6 +12,10 @@ namespace {
 
 using namespace mfpic;
 
+double constantValueOn(const BoundaryAttributeToDirichletBoundaryCondition& boundary_values, int boundary_attribute) {
+  return dynamic_cast<const ConstantDirichletBoundaryCondition&>(*boundary_values.at(boundary_attribute)).value();
+}
+
 TEST(DirichletBoundaryConditionsFactory, NoFieldsGivesEmptyBoundaryAttributeToDirichletValueMap) {
   const int mesh_dimension = 1;
   std::string main_string("");
@@ -23,7 +24,7 @@ TEST(DirichletBoundaryConditionsFactory, NoFieldsGivesEmptyBoundaryAttributeToDi
   YAML::Node fields = main["Fields"];
   YAML::Node field_bcs = fields["Boundary Conditions"];
 
-  std::unordered_map<int, double> boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletValueFromYAML(
+  BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletBoundaryConditionFromYAML(
     field_bcs, mesh_dimension);
 
   EXPECT_TRUE(boundary_attribute_to_dirichlet_value.empty());
@@ -37,7 +38,7 @@ TEST(DirichletBoundaryConditionsFactory, NoBoundaryConditionsGivesEmptyBoundaryA
   YAML::Node fields = main["Fields"];
   YAML::Node field_bcs = fields["Boundary Conditions"];
 
-  std::unordered_map<int, double> boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletValueFromYAML(
+  BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletBoundaryConditionFromYAML(
     field_bcs, mesh_dimension);
 
   EXPECT_TRUE(boundary_attribute_to_dirichlet_value.empty());
@@ -50,7 +51,7 @@ TEST(DirichletBoundaryConditionsFactory, EmptyBoundaryConditionsGivesEmptyBounda
   YAML::Node fields = YAML::Load(fields_string);
   YAML::Node field_bcs = fields["Boundary Conditions"];
 
-  std::unordered_map<int, double> boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletValueFromYAML(
+  BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletBoundaryConditionFromYAML(
     field_bcs, mesh_dimension);
 
   EXPECT_TRUE(boundary_attribute_to_dirichlet_value.empty());
@@ -71,7 +72,7 @@ TEST(DirichletBoundaryConditionsFactory, SpecifyingBCsWithSideNamesGiveCorrectBo
   YAML::Node fields = YAML::Load(fields_string);
   YAML::Node field_bcs = fields["Boundary Conditions"];
 
-  std::unordered_map<int, double> boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletValueFromYAML(
+  BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletBoundaryConditionFromYAML(
     field_bcs, mesh_dimension);
 
   EXPECT_EQ(2, boundary_attribute_to_dirichlet_value.size());
@@ -81,11 +82,11 @@ TEST(DirichletBoundaryConditionsFactory, SpecifyingBCsWithSideNamesGiveCorrectBo
 
   const int left_boundary_attribute = side_name_to_boundary_attribute["left"];
   EXPECT_TRUE(boundary_attribute_to_dirichlet_value.contains(left_boundary_attribute));
-  EXPECT_EQ(boundary_attribute_to_dirichlet_value[left_boundary_attribute], left_dirichlet_value);
+  EXPECT_DOUBLE_EQ(constantValueOn(boundary_attribute_to_dirichlet_value, left_boundary_attribute), left_dirichlet_value);
 
   const int right_boundary_attribute = side_name_to_boundary_attribute["right"];
   EXPECT_TRUE(boundary_attribute_to_dirichlet_value.contains(right_boundary_attribute));
-  EXPECT_EQ(boundary_attribute_to_dirichlet_value[right_boundary_attribute], right_dirichlet_value);
+  EXPECT_DOUBLE_EQ(constantValueOn(boundary_attribute_to_dirichlet_value, right_boundary_attribute), right_dirichlet_value);
 }
 
 TEST(DirichletBoundaryConditionsFactory, SpecifyingBCsWithAttributesGiveCorrectBoundaryAttributeToDirichletValueMap) {
@@ -103,46 +104,16 @@ TEST(DirichletBoundaryConditionsFactory, SpecifyingBCsWithAttributesGiveCorrectB
   YAML::Node fields = YAML::Load(fields_string);
   YAML::Node field_bcs = fields["Boundary Conditions"];
 
-  std::unordered_map<int, double> boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletValueFromYAML(
+  BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletBoundaryConditionFromYAML(
     field_bcs, mesh_dimension);
 
   EXPECT_EQ(2, boundary_attribute_to_dirichlet_value.size());
 
   EXPECT_TRUE(boundary_attribute_to_dirichlet_value.contains(2));
-  EXPECT_EQ(boundary_attribute_to_dirichlet_value[2], dirichlet_value_2);
+  EXPECT_DOUBLE_EQ(constantValueOn(boundary_attribute_to_dirichlet_value, 2), dirichlet_value_2);
 
   EXPECT_TRUE(boundary_attribute_to_dirichlet_value.contains(3));
-  EXPECT_EQ(boundary_attribute_to_dirichlet_value[3], dirichlet_value_3);
-}
-
-TEST(DirichletBoundaryConditionsFactory, NoConstantBoundaryConditionsReturnsPinning) {
-  constexpr int num_elems = 20;
-  mfem::Mesh mesh = mfem::Mesh::MakeCartesian1D(num_elems);
-
-  constexpr int basis_order = 1;
-  Discretization electrostatic_discretization(&mesh, basis_order);
-  std::unordered_map<int, double> boundary_attribute_to_dirichlet_value;
-
-  std::unique_ptr<DirichletBoundaryConditions> dirichlet_bcs = buildDirichletBoundaryConditions(
-    boundary_attribute_to_dirichlet_value, electrostatic_discretization);
-
-  ASSERT_NO_THROW([[maybe_unused]] Pinning& pinning = dynamic_cast<Pinning&>(*dirichlet_bcs));
-}
-
-TEST(DirichletBoundaryConditionsFactory, ConstantBoundaryConditionsReturnDirichletBoundaryConditionsConstant) {
-  constexpr int num_elems = 20;
-  mfem::Mesh mesh = mfem::Mesh::MakeCartesian1D(num_elems);
-
-  constexpr int basis_order = 1;
-  Discretization electrostatic_discretization(&mesh, basis_order);
-  std::unordered_map<int, double> boundary_attribute_to_dirichlet_value;
-  constexpr double dirichlet_value = 2.1;
-  boundary_attribute_to_dirichlet_value[1] = dirichlet_value;
-
-  std::unique_ptr<DirichletBoundaryConditions> dirichlet_bcs = buildDirichletBoundaryConditions(
-    boundary_attribute_to_dirichlet_value, electrostatic_discretization);
-
-  ASSERT_NO_THROW([[maybe_unused]] DirichletBoundaryConditionsConstant& constant_bcs = dynamic_cast<DirichletBoundaryConditionsConstant&>(*dirichlet_bcs));
+  EXPECT_DOUBLE_EQ(constantValueOn(boundary_attribute_to_dirichlet_value, 3), dirichlet_value_3);
 }
 
 }

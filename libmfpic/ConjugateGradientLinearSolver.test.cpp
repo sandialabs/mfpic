@@ -1,7 +1,6 @@
 #include <libmfpic/ConjugateGradientLinearSolver.hpp>
 #include <libmfpic/Constants.hpp>
 #include <libmfpic/DirichletBoundaryConditions.hpp>
-#include <libmfpic/DirichletBoundaryConditionsFactory.hpp>
 #include <libmfpic/Discretization.hpp>
 #include <libmfpic/ElectrostaticFieldState.hpp>
 #include <libmfpic/LoadParticles.hpp>
@@ -164,7 +163,8 @@ TEST(ConjugateGradientLinearSolver, InvertElectrostaticMatrix) {
   electrostatic_bilinear_form.AddDomainIntegrator(new mfem::DiffusionIntegrator(permittivity));
   electrostatic_bilinear_form.Assemble();
 
-  std::unique_ptr<DirichletBoundaryConditions> dirichlet_bcs = buildDirichletBoundaryConditions({}, electrostatic_discretization);
+  auto dirichlet_bcs = std::make_unique<DirichletBoundaryConditions>(
+    BoundaryAttributeToDirichletBoundaryCondition{}, electrostatic_discretization);
 
   ElectrostaticFieldState field_state(electrostatic_discretization);
   mfem::GridFunction potential = field_state.getPotential();

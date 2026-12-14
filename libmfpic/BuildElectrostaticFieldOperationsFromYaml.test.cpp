@@ -1,7 +1,7 @@
 #include <libmfpic/BuildElectrostaticFieldOperationsFromYaml.hpp>
 #include <libmfpic/Discretization.hpp>
 #include <libmfpic/ElectrostaticFieldOperationsWithBoltzmannElectrons.hpp>
-#include <libmfpic/Pinning.hpp>
+#include <libmfpic/DirichletBoundaryConditions.hpp>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -22,7 +22,7 @@ TEST(BuildElectrostaticFieldOperationsFromYaml, YamlWithNoBoltzmannElectronsGets
   std::unique_ptr<ElectrostaticFieldOperations> field_operations = buildElectrostaticFieldOperationsFromYaml(
     fields_node,
     es_discretization,
-    std::make_unique<Pinning>()
+    std::make_unique<DirichletBoundaryConditions>(BoundaryAttributeToDirichletBoundaryCondition{}, es_discretization)
   );
 
   ASSERT_EQ(sizeof(ElectrostaticFieldOperations), sizeof(*field_operations));
@@ -43,7 +43,7 @@ Boltzmann Electrons:
   std::unique_ptr<ElectrostaticFieldOperations> field_operations = buildElectrostaticFieldOperationsFromYaml(
     fields_node,
     es_discretization,
-    std::make_unique<Pinning>()
+    std::make_unique<DirichletBoundaryConditions>(BoundaryAttributeToDirichletBoundaryCondition{}, es_discretization)
   );
 
   ASSERT_NO_THROW([[maybe_unused]] ElectrostaticFieldOperationsWithBoltzmannElectrons& casted_field_operations = dynamic_cast<ElectrostaticFieldOperationsWithBoltzmannElectrons&>(*field_operations));
