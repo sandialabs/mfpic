@@ -9,7 +9,7 @@
 #include <libmfpic/LowFidelityOperations.hpp>
 #include <libmfpic/LowFidelityState.hpp>
 #include <libmfpic/MeshFactory.hpp>
-#include <libmfpic/Pinning.hpp>
+#include <libmfpic/DirichletBoundaryConditions.hpp>
 #include <libmfpic/SourcesFactory.hpp>
 
 #include <gtest/gtest.h>
@@ -39,7 +39,7 @@ TEST(TextDataWriter, constructorAndOutput) {
   constexpr int dg_order = 0;
   Discretization dg_discretization(&mesh, dg_order, FETypes::DG, euler::ConservativeVariables::NUM_VARS);
 
-  auto pinning = std::make_unique<Pinning>();
+  auto pinning = std::make_unique<DirichletBoundaryConditions>(BoundaryAttributeToDirichletBoundaryCondition{}, electrostatic_discretization);
   ElectrostaticFieldOperations electrostatic_field_operations(electrostatic_discretization, std::move(pinning));
   ElectrostaticFieldState particle_electrostatic_field_state(electrostatic_discretization);
   IntegratedCharge particle_charge(electrostatic_discretization);

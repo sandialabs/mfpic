@@ -10,13 +10,14 @@ add_library(libmfpic
   BuildSpeciesMapFromYaml.cpp
   BuildVarianceReductionParametersFromYaml.cpp
   ConjugateGradientLinearSolver.cpp
+  ConstantDirichletBoundaryCondition.cpp
   DGAssembly.cpp
   DGEulerAssembly.cpp
   DGEulerBoundaryConditionsFactory.cpp
   DGEulerOperationsFactory.cpp
   DGEulerInitialConditionsFactory.cpp
   DGEulerOperations.cpp
-  DirichletBoundaryConditionsConstant.cpp
+  DirichletBoundaryConditions.cpp
   DirichletBoundaryConditionsFactory.cpp
   Discretization.cpp
   DumpParticles.cpp
@@ -46,7 +47,6 @@ add_library(libmfpic
   ParticleContainer.cpp
   ParticleOperations.cpp
   PeriodicParticleBoundary.cpp
-  Pinning.cpp
   ReflectingParticleBoundary.cpp
   RunSimulation.cpp
   SourcesFactory.cpp
@@ -81,13 +81,14 @@ mfpic_unit_test(BuildParticlesFromYaml)
 mfpic_unit_test(BuildSpeciesMapFromYaml)
 mfpic_unit_test(BuildVarianceReductionParametersFromYaml)
 mfpic_unit_test(ConjugateGradientLinearSolver)
+mfpic_unit_test(ConstantDirichletBoundaryCondition)
 mfpic_unit_test(DGEulerAssembly)
 mfpic_unit_test(DGEulerBoundaryConditions)
 mfpic_unit_test(DGEulerBoundaryConditionsFactory)
 mfpic_unit_test(DGEulerInitialConditionsFactory)
 mfpic_unit_test(DGEulerOperations)
 mfpic_unit_test(DGEulerOperationsFactory)
-mfpic_unit_test(DirichletBoundaryConditionsConstant)
+mfpic_unit_test(DirichletBoundaryConditions)
 mfpic_unit_test(DirichletBoundaryConditionsFactory)
 mfpic_unit_test(Discretization)
 mfpic_unit_test(DumpParticles)
@@ -113,7 +114,6 @@ mfpic_unit_test(MFEMHelpers)
 mfpic_unit_test(ParseHelpers)
 mfpic_unit_test(ParticleContainer)
 mfpic_unit_test(ParticleOperations)
-mfpic_unit_test(Pinning)
 mfpic_unit_test(ReflectingParticleBoundary)
 mfpic_unit_test(SourcesFactory)
 mfpic_unit_test(TabulatedCrossSection)
