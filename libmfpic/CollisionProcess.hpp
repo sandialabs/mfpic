@@ -9,14 +9,8 @@
 
 namespace mfpic {
 
-/// One particle of a colliding pair: its velocity, updated in place by a collision, and its mass.
-struct CollisionPartner {
-  mfem::Vector& velocity;
-  double mass;
-};
-
-/// A particle created by a collision, such as an ionization's secondary electron or ion.
-struct CollisionProduct {
+///A particle taking part in a collision: one of a colliding pair, or a particle the collision creates.
+struct CollisionParticle {
   Species species;
   mfem::Vector velocity;
 };
@@ -37,9 +31,9 @@ public:
    *
    * @returns Particles created by the collision.
    */
-  virtual std::vector<CollisionProduct> scatter(
-    CollisionPartner first,
-    CollisionPartner second,
+  virtual std::vector<CollisionParticle> scatter(
+    CollisionParticle& first,
+    CollisionParticle& second,
     RandomNumberGenerator& generator
   ) const = 0;
 };

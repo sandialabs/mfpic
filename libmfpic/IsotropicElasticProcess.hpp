@@ -13,7 +13,7 @@ namespace mfpic {
  */
 class IsotropicElasticProcess : public CollisionProcess {
 public:
-  std::vector<CollisionProduct> scatter(CollisionPartner first, CollisionPartner second,
+  std::vector<CollisionParticle> scatter(CollisionParticle& first, CollisionParticle& second,
     RandomNumberGenerator& generator) const override;
 };
 
