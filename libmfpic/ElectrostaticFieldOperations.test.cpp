@@ -6,7 +6,6 @@
 #include <libmfpic/IntegratedCharge.hpp>
 #include <libmfpic/MeshFactory.hpp>
 #include <libmfpic/MeshUtilities.hpp>
-#include <libmfpic/DirichletBoundaryConditions.hpp>
 #include <libmfpic/RandomNumberGenerator.hpp>
 
 #include <mfem/mfem.hpp>
@@ -222,11 +221,11 @@ TEST(ElectrostaticFieldOperations, FieldEnergyAfterSolveWithDirichletBoundariesI
     mesh.Dimension());
   constexpr double left_boundary_value = 2.1;
   constexpr double right_boundary_value = 3.4;
-  std::unordered_map<int, double> boundary_attribute_to_dirichlet_value{
-    {side_name_to_boundary_attribute["left"], left_boundary_value},
-    {side_name_to_boundary_attribute["right"], right_boundary_value}};
+  BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_value{
+    {side_name_to_boundary_attribute["left"], std::make_shared<ConstantDirichletBoundaryCondition>(left_boundary_value)},
+    {side_name_to_boundary_attribute["right"], std::make_shared<ConstantDirichletBoundaryCondition>(right_boundary_value)}};
   ElectrostaticFieldOperations es_field_operations(es_discretization,
-    std::make_unique<DirichletBoundaryConditionsConstant>(boundary_attribute_to_dirichlet_value, es_discretization));
+    std::make_unique<DirichletBoundaryConditions>(boundary_attribute_to_dirichlet_value, es_discretization));
   ElectrostaticFieldState es_field_state(es_discretization);
   IntegratedCharge integrated_charge(es_discretization);
   integrated_charge.setIntegratedChargeValue(0.);
@@ -245,7 +244,7 @@ TEST(ElectrostaticFieldOperations, IntegratedGhostChargeOfLinearPotentialIsBound
   mfem::Mesh mesh = mfem::Mesh::MakeCartesian1D(num_elems);
   constexpr int hgrad_order = 1;
   Discretization es_discretization(&mesh, hgrad_order);
-  std::unique_ptr<DirichletBoundaryConditionsConstant> empty_dirichlet_bcs;
+  std::unique_ptr<DirichletBoundaryConditions> empty_dirichlet_bcs;
   ElectrostaticFieldOperations es_field_operations(es_discretization, std::move(empty_dirichlet_bcs));
   ElectrostaticFieldState es_field_state(es_discretization);
   IntegratedCharge integrated_charge(es_discretization);
