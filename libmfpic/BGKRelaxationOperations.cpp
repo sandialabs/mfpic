@@ -21,12 +21,6 @@ void BGKRelaxationOperations::performCollisions(
   const LowFidelityOperations* low_fidelity_operations
 ) const {
 
-  /*
-   * TODO: The variance reduced number density and temperature are not guaranteed to be positive,
-   * since the control variate residual weights w (1 - f_LF / f) are signed. There is currently no
-   * fallback to the standard PIC moments in elements where they are not; how such a fallback should
-   * relate to the Cell Limiting options is still to be decided.
-   */
   const VarianceReductionParameters variance_reduction_parameters = particle_operations.getVarianceReductionParameters();
   const bool use_variance_reduced_moments =
     variance_reduction_parameters.strategy != VarianceReductionParameters::Strategy::None and
