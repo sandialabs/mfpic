@@ -20,10 +20,14 @@ DirichletBoundaryConditions::DirichletBoundaryConditions(
   const int max_boundary_attribute = mesh_boundary_attributes.Size() > 0 ? mesh_boundary_attributes.Max() : 0;
 
   std::vector<int> boundary_attributes;
-  for (const auto& [boundary_attribute, _] : boundary_attribute_to_dirichlet_boundary_condition) {
+  for (const auto& [boundary_attribute, boundary_condition] : boundary_attribute_to_dirichlet_boundary_condition) {
     if (boundary_attribute < 1 or boundary_attribute > max_boundary_attribute) {
       errorWithUserMessage("Field boundary condition on boundary attribute " + std::to_string(boundary_attribute) +
         ", which is not in the mesh!");
+    }
+    if (not boundary_condition) {
+      errorWithDeveloperMessage("Field boundary condition on boundary attribute " + std::to_string(boundary_attribute) +
+        " is null!");
     }
     boundary_attributes.push_back(boundary_attribute);
   }
