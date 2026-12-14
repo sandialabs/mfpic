@@ -16,6 +16,9 @@ ElectrostaticFieldOperations::ElectrostaticFieldOperations(
   mfem::ConstantCoefficient permittivity(constants::permittivity);
   electrostatic_bilinear_form_.AddDomainIntegrator(new mfem::DiffusionIntegrator(permittivity));
   electrostatic_bilinear_form_.Assemble();
+  electrostatic_bilinear_form_.Finalize();
+  mfem::SparseMatrix unconstrained_eps_laplace_matrix(electrostatic_bilinear_form_.SpMat());
+  unconstrained_eps_laplace_matrix_.Swap(unconstrained_eps_laplace_matrix);
 
   mass_form_.AddDomainIntegrator(new mfem::LumpedIntegrator(new mfem::MassIntegrator));
   mass_form_.Assemble();
