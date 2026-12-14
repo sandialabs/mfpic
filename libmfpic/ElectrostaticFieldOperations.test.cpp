@@ -212,6 +212,68 @@ TEST(ElectrostaticFieldOperations, LinearPotentialFieldEnergy) {
   ASSERT_DOUBLE_EQ(field_energy, expected_field_energy);
 }
 
+TEST(ElectrostaticFieldOperations, FieldEnergyAfterSolveWithDirichletBoundariesIsCorrect) {
+  constexpr int num_elems = 20;
+  constexpr double domain_length = 1.0;
+  mfem::Mesh mesh = mfem::Mesh::MakeCartesian1D(num_elems, domain_length);
+  constexpr int hgrad_order = 1;
+  Discretization es_discretization(&mesh, hgrad_order);
+
+  std::unordered_map<std::string, int> side_name_to_boundary_attribute = getSideNameToBoundaryAttributeForInlineMeshes(
+    mesh.Dimension());
+  constexpr double left_boundary_value = 2.1;
+  constexpr double right_boundary_value = 3.4;
+  std::unordered_map<int, double> boundary_attribute_to_dirichlet_value{
+    {side_name_to_boundary_attribute["left"], left_boundary_value},
+    {side_name_to_boundary_attribute["right"], right_boundary_value}};
+  ElectrostaticFieldOperations es_field_operations(es_discretization,
+    std::make_unique<DirichletBoundaryConditionsConstant>(boundary_attribute_to_dirichlet_value, es_discretization));
+  ElectrostaticFieldState es_field_state(es_discretization);
+  IntegratedCharge integrated_charge(es_discretization);
+  integrated_charge.setIntegratedChargeValue(0.);
+
+  constexpr double time = 0.0;
+  es_field_operations.fieldSolve(es_field_state, integrated_charge, time);
+  const double field_energy = es_field_operations.fieldEnergy(es_field_state);
+
+  constexpr double electric_field = (right_boundary_value - left_boundary_value) / domain_length;
+  constexpr double expected_field_energy = 0.5 * constants::permittivity * electric_field * electric_field * domain_length;
+  EXPECT_NEAR(field_energy, expected_field_energy, 1.0e-10 * expected_field_energy);
+}
+
+TEST(ElectrostaticFieldOperations, IntegratedGhostChargeOfLinearPotentialIsBoundarySurfaceCharge) {
+  constexpr int num_elems = 4;
+  mfem::Mesh mesh = mfem::Mesh::MakeCartesian1D(num_elems);
+  constexpr int hgrad_order = 1;
+  Discretization es_discretization(&mesh, hgrad_order);
+  std::unique_ptr<DirichletBoundaryConditionsConstant> empty_dirichlet_bcs;
+  ElectrostaticFieldOperations es_field_operations(es_discretization, std::move(empty_dirichlet_bcs));
+  ElectrostaticFieldState es_field_state(es_discretization);
+  IntegratedCharge integrated_charge(es_discretization);
+  integrated_charge.setIntegratedChargeValue(0.);
+
+  constexpr double gradient = 1000.0;
+  mfem::FunctionCoefficient linear_function([=](const mfem::Vector& position) -> double { return gradient * position[0]; });
+  es_field_state.getPotential().ProjectCoefficient(linear_function);
+
+  const mfem::Vector integrated_ghost_charge = es_field_operations.computeIntegratedGhostCharge(es_field_state, integrated_charge);
+
+  constexpr double surface_charge = constants::permittivity * gradient;
+  for (int i_vertex = 0; i_vertex < mesh.GetNV(); ++i_vertex) {
+    mfem::Array<int> vertex_dofs;
+    es_discretization.getFeSpace().GetVertexDofs(i_vertex, vertex_dofs);
+    const double position = mesh.GetVertex(i_vertex)[0];
+    double expected_ghost_charge = 0.0;
+    if (position == 0.0) {
+      expected_ghost_charge = -surface_charge;
+    }
+    else if (position == 1.0) {
+      expected_ghost_charge = surface_charge;
+    }
+    EXPECT_NEAR(integrated_ghost_charge[vertex_dofs[0]], expected_ghost_charge, 1.0e-12 * surface_charge) << "at x = " << position;
+  }
+}
+
 mfem::Vector excludeBoundaryEntries(const mfem::Vector& full_vector, mfem::Array<int>& boundary_dofs) {
   mfem::Array<int> marker(full_vector.Size());
   marker = 0;
