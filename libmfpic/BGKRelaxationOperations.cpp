@@ -1,4 +1,5 @@
 #include <libmfpic/BGKRelaxationOperations.hpp>
+#include <libmfpic/BuildVarianceReductionParametersFromYaml.hpp>
 #include <libmfpic/Euler.hpp>
 #include <libmfpic/GenerateMaxwellianVelocity.hpp>
 #include <libmfpic/ParticleOperations.hpp>
@@ -15,11 +16,30 @@ void BGKRelaxationOperations::performCollisions(
   double dt,
   RandomNumberGenerator& generator,
   ParticleContainer& particles,
-  ParticleOperations& particle_operations
+  ParticleOperations& particle_operations,
+  const LowFidelityState* low_fidelity_state,
+  const LowFidelityOperations* low_fidelity_operations
 ) const {
 
-  //TODO: Collisions with variance reduced or standard moments?
-  ParticleMoments particle_moments = particle_operations.getParticleMoments(particles);
+  const VarianceReductionParameters variance_reduction_parameters = particle_operations.getVarianceReductionParameters();
+  const bool use_variance_reduced_moments =
+    variance_reduction_parameters.strategy != VarianceReductionParameters::Strategy::None and
+    variance_reduction_parameters.use_variance_reduced_bgk_moments;
+  const bool fluid_is_control_variate =
+    variance_reduction_parameters.strategy == VarianceReductionParameters::Strategy::EulerFluid;
+
+  // The standard PIC moments are recomputed since the variance reduced temperature falls back to them
+  ParticleMoments particle_moments;
+  if (use_variance_reduced_moments and fluid_is_control_variate) {
+    particle_moments = particle_operations.getVarianceReducedParticleMoments(
+      particles, *low_fidelity_state, *low_fidelity_operations, true);
+  }
+  else if (use_variance_reduced_moments) {
+    particle_moments = particle_operations.getVarianceReducedParticleMoments(particles, true);
+  }
+  else {
+    particle_moments = particle_operations.getParticleMoments(particles);
+  }
   auto number_densities = particle_moments.number_density;
   auto bulk_velocities = particle_moments.bulk_velocity;
   auto temperatures = particle_moments.temperature;
