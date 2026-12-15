@@ -50,6 +50,7 @@ add_library(libmfpic
   ReadTwoColumnData.cpp
   ReflectingParticleBoundary.cpp
   RunSimulation.cpp
+  SinusoidalDirichletBoundaryCondition.cpp
   SourcesFactory.cpp
   SSPERK32TimeIntegrator.cpp
   TabulatedCrossSection.cpp
@@ -117,6 +118,7 @@ mfpic_unit_test(ParticleContainer)
 mfpic_unit_test(ParticleOperations)
 mfpic_unit_test(ReadTwoColumnData)
 mfpic_unit_test(ReflectingParticleBoundary)
+mfpic_unit_test(SinusoidalDirichletBoundaryCondition)
 mfpic_unit_test(SourcesFactory)
 mfpic_unit_test(TabulatedCrossSection)
 mfpic_unit_test(TextDataWriter)

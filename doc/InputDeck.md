@@ -19,9 +19,8 @@ Fields:
 ### Electrostatic Boundary Conditions
 
 Boundary conditions for the electrostatic solve are given under the ``Boundary Conditions`` key under ``Fields``.
-Only constant dirichlet boundary conditions are available to be specified.
 Each boundary condition should be specified as a item in a list, and give the side on which the boundary is to be applied and
-the constant value of the boundary.
+either the constant value of the boundary or the parameters of a pre-defined non-constant boundary.
 For inline meshes the sides can be specified as "left" $x = 0$, "right" $x = L_x$, "bottom" $y = 0$, "top" $y = L_y$,
 "back" $z = 0$, or "front" $z = L_z$.
 For meshes loaded from files the side is an integer specifying mesh attribute or sideset index.
@@ -35,6 +34,10 @@ Fields:
     Boundary Conditions:
         - Side: string or integer
           Value: double #[V]
+        - Side: string or integer
+          Sinusoidal:
+              Amplitude: double #[V]
+              Frequency: double #[Hz]
 ```
 
 **``Side``**: The side on which to apply the boundary condition.
@@ -43,7 +46,15 @@ Fields:
     For meshes loaded from files the side should be an integer.
     The integer is a mesh "attribute" in MFEM parlance or the index of the sideset in Cubit terminology.
 
+Each boundary condition must have exactly one of ``Value`` or ``Sinusoidal``.
+
 **``Value``**: The constant value of the boundary condition.
+
+**``Sinusoidal``**: A boundary condition whose value at time $t$ is
+$V(t) = A \sin(2 \pi f t)$, so it is zero at $t = 0$.
+
+- **``Amplitude``**: The amplitude $A$ of the sinusoid.
+- **``Frequency``**: The frequency $f$ of the sinusoid, which must be positive.
 
 #### Example
 
@@ -56,6 +67,19 @@ Fields:
           Value: 2.
 ```
 specifies a problem with the potential fixed at 1V on the left boundary and 2V on the right boundary.
+
+```yaml
+Fields:
+    Boundary Conditions:
+        - Side: left
+          Sinusoidal:
+              Amplitude: 450.
+              Frequency: 13.56e6
+        - Side: right
+          Value: 0.
+```
+specifies a capacitive discharge with the left electrode driven at 450V amplitude and 13.56MHz, starting from 0V at $t = 0$,
+and the right electrode grounded.
 
 ### Boltzmann Electrons
 
@@ -743,7 +767,7 @@ For the charge, a degree of freedom is variance reduced only if every element it
 **``Conserve VR Charge``**: Make the total variance reduced charge equal the total PIC charge.
 In a single run the particles' estimate of the control variate charge, $\sum_i w_i q (f_{LF}/f_i)$, does not equal the deterministic contribution exactly as this is only satisfied in expectation.
 Hence, the variance reduced total charge is not conserved.
-With this option each species' estimate is scaled so that its total equals the control variate's integrated charge. 
+With this option each species' estimate is scaled so that its total equals the control variate's integrated charge.
 If a ``Cell Limiting`` strategy is applied, the correction is modified accordingly.
 The scale is a global ratio estimator, which adds a bias of order $1/N$ for $N$ particles of the species.
 This correction is only meaningful with ``Use VR E Field`` set to true, since a net variance reduced charge can be considered ghost charge that modifies the electric field.

@@ -51,14 +51,18 @@ std::vector<std::string> parseSpeciesNames(
   return species_names;
 }
 
-double parseRequiredPositiveDouble(const YAML::Node& parent_node, const std::string& key) {
+double parseRequiredDouble(const YAML::Node& parent_node, const std::string& key) {
   const YAML::Node& value_node = parent_node[key];
   if (not value_node) {
     errorWithUserMessage(formatParseMessage(parent_node, key + " is required!"));
   }
-  const double value = value_node.as<double>();
+  return value_node.as<double>();
+}
+
+double parseRequiredPositiveDouble(const YAML::Node& parent_node, const std::string& key) {
+  const double value = parseRequiredDouble(parent_node, key);
   if (value <= 0.0) {
-    errorWithUserMessage(formatParseMessage(value_node, key + " is nonpositive!"));
+    errorWithUserMessage(formatParseMessage(parent_node[key], key + " is nonpositive!"));
   }
   return value;
 }
