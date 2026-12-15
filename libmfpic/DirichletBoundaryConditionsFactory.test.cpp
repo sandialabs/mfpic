@@ -13,7 +13,7 @@ namespace {
 
 using namespace mfpic;
 
-constexpr int mesh_dimension = 1;
+constexpr int MESH_DIMENSION_ONE_D = 1;
 
 double constantValueOn(const BoundaryAttributeToDirichletBoundaryCondition& boundary_values, int boundary_attribute) {
   return dynamic_cast<const ConstantDirichletBoundaryCondition&>(*boundary_values.at(boundary_attribute)).value();
@@ -28,7 +28,7 @@ const SinusoidalDirichletBoundaryCondition& sinusoidOn(
 
 BoundaryAttributeToDirichletBoundaryCondition buildFromString(const std::string& fields_string) {
   const YAML::Node fields = YAML::Load(fields_string);
-  return buildBoundaryAttributeToDirichletBoundaryConditionFromYAML(fields["Boundary Conditions"], mesh_dimension);
+  return buildBoundaryAttributeToDirichletBoundaryConditionFromYAML(fields["Boundary Conditions"], MESH_DIMENSION_ONE_D);
 }
 
 TEST(DirichletBoundaryConditionsFactory, NoFieldsGivesEmptyBoundaryAttributeToDirichletValueMap) {
@@ -39,7 +39,7 @@ TEST(DirichletBoundaryConditionsFactory, NoFieldsGivesEmptyBoundaryAttributeToDi
   YAML::Node field_bcs = fields["Boundary Conditions"];
 
   BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletBoundaryConditionFromYAML(
-    field_bcs, mesh_dimension);
+    field_bcs, MESH_DIMENSION_ONE_D);
 
   EXPECT_TRUE(boundary_attribute_to_dirichlet_value.empty());
 }
@@ -52,7 +52,7 @@ TEST(DirichletBoundaryConditionsFactory, NoBoundaryConditionsGivesEmptyBoundaryA
   YAML::Node field_bcs = fields["Boundary Conditions"];
 
   BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletBoundaryConditionFromYAML(
-    field_bcs, mesh_dimension);
+    field_bcs, MESH_DIMENSION_ONE_D);
 
   EXPECT_TRUE(boundary_attribute_to_dirichlet_value.empty());
 }
@@ -64,7 +64,7 @@ TEST(DirichletBoundaryConditionsFactory, EmptyBoundaryConditionsGivesEmptyBounda
   YAML::Node field_bcs = fields["Boundary Conditions"];
 
   BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletBoundaryConditionFromYAML(
-    field_bcs, mesh_dimension);
+    field_bcs, MESH_DIMENSION_ONE_D);
 
   EXPECT_TRUE(boundary_attribute_to_dirichlet_value.empty());
 }
@@ -84,12 +84,12 @@ TEST(DirichletBoundaryConditionsFactory, SpecifyingBCsWithSideNamesGiveCorrectBo
   YAML::Node field_bcs = fields["Boundary Conditions"];
 
   BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletBoundaryConditionFromYAML(
-    field_bcs, mesh_dimension);
+    field_bcs, MESH_DIMENSION_ONE_D);
 
   EXPECT_EQ(2, boundary_attribute_to_dirichlet_value.size());
 
   std::unordered_map<std::string, int> side_name_to_boundary_attribute = getSideNameToBoundaryAttributeForInlineMeshes(
-    mesh_dimension);
+    MESH_DIMENSION_ONE_D);
 
   const int left_boundary_attribute = side_name_to_boundary_attribute["left"];
   EXPECT_TRUE(boundary_attribute_to_dirichlet_value.contains(left_boundary_attribute));
@@ -115,7 +115,7 @@ TEST(DirichletBoundaryConditionsFactory, SpecifyingBCsWithAttributesGiveCorrectB
   YAML::Node field_bcs = fields["Boundary Conditions"];
 
   BoundaryAttributeToDirichletBoundaryCondition boundary_attribute_to_dirichlet_value = buildBoundaryAttributeToDirichletBoundaryConditionFromYAML(
-    field_bcs, mesh_dimension);
+    field_bcs, MESH_DIMENSION_ONE_D);
 
   EXPECT_EQ(2, boundary_attribute_to_dirichlet_value.size());
 
@@ -135,7 +135,7 @@ TEST(DirichletBoundaryConditionsFactory, SinusoidalBlockGivesSinusoidalBoundaryC
     "      Frequency: 13.56e6\n"
   );
 
-  const int left_boundary_attribute = getSideNameToBoundaryAttributeForInlineMeshes(mesh_dimension).at("left");
+  const int left_boundary_attribute = getSideNameToBoundaryAttributeForInlineMeshes(MESH_DIMENSION_ONE_D).at("left");
   const SinusoidalDirichletBoundaryCondition expected(450.0, 13.56e6);
   for (const double time : {0.0, 1.0e-8, 3.3e-8}) {
     EXPECT_DOUBLE_EQ(sinusoidOn(boundary_conditions, left_boundary_attribute).value(time), expected.value(time));
