@@ -52,6 +52,18 @@ std::vector<std::string> parseSpeciesNames(
   const std::unordered_map<std::string, Species>& species_map);
 
 /**
+ * @brief Parse a required floating-point value.
+ *
+ * @throws If @a key is missing.
+ *
+ * @param[in] parent_node YAML node containing @a key.
+ * @param[in] key         Key of the value.
+ *
+ * @returns The value.
+ */
+double parseRequiredDouble(const YAML::Node& parent_node, const std::string& key);
+
+/**
  * @brief Parse a required, positive floating-point value.
  *
  * @throws If @a key is missing or its value is nonpositive.
