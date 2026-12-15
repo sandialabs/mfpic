@@ -698,6 +698,7 @@ Collisions:
     - BGK Relaxation:
         Species: string
         Collision Frequency: positive float # [1/s]
+        Distribution Function Update: string # (default = Reset)
     ...
 ```
 
@@ -707,6 +708,20 @@ This must be defined in the top-level ``Species`` block.
 **``Collision Frequency``**: The collision frequency $\nu$.
 The algorithm is strictly only appropriate when $\nu \Delta T < 1$;
 that is, the timestep must resolve the collision rate.
+
+**``Distribution Function Update``**: How a relaxed particle updates its stored distribution function value $f_i$,
+which the variance reduced estimates divide by.
+A relaxed particle keeps its position and draws a new velocity $v'$ from the cell Maxwellian
+$n_K \hat{M}_K$, where $\hat{M}_K$ is normalized.
+- `Reset`: $f_i \leftarrow n_K \hat{M}_K(v')$.
+  The variance reduced estimates are biased where the number density varies within an element,
+  but the spread of $f_i$ stays bounded.
+- `Likelihood Ratio`: $f_i \leftarrow f_i \hat{M}_K(v') / \hat{M}_K(v)$, where $v$ is the velocity before relaxation.
+  The variance reduced estimates stay unbiased,
+  but the spread of $f_i$, and so the variance of the variance reduced estimates, grows with the number of collisions.
+
+This option only affects variance reduced estimates.
+Neither option currently guards against elements with a non-positive temperature.
 
 #### Example
 ```yaml

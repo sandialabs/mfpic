@@ -18,9 +18,24 @@ std::vector<std::unique_ptr<CollisionOperations>> buildCollisionOperationsFromYa
         const double collision_frequency = parseRequiredPositiveDouble(bgk_relaxation_node, "Collision Frequency");
         const std::string species_name = parseSpeciesName(bgk_relaxation_node["Species"], species_map);
 
+        auto distribution_function_update = BGKRelaxationOperations::DistributionFunctionUpdate::Reset;
+        const YAML::Node distribution_function_update_node = bgk_relaxation_node["Distribution Function Update"];
+        if (distribution_function_update_node) {
+          const std::string update = distribution_function_update_node.as<std::string>();
+          if (update == "Reset") {
+            distribution_function_update = BGKRelaxationOperations::DistributionFunctionUpdate::Reset;
+          } else if (update == "Likelihood Ratio") {
+            distribution_function_update = BGKRelaxationOperations::DistributionFunctionUpdate::LikelihoodRatio;
+          } else {
+            errorWithUserMessage(formatParseMessage(distribution_function_update_node,
+              "Unknown Distribution Function Update \"" + update + "\". Must be \"Reset\" or \"Likelihood Ratio\"."));
+          }
+        }
+
         collision_operations.push_back(std::make_unique<BGKRelaxationOperations>(
           collision_frequency,
-          species_map.at(species_name)
+          species_map.at(species_name),
+          distribution_function_update
         ));
       }
       else {

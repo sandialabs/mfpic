@@ -3,6 +3,7 @@
 #include <libmfpic/Constants.hpp>
 #include <libmfpic/Discretization.hpp>
 #include <libmfpic/Euler.hpp>
+#include <libmfpic/GenerateMaxwellianVelocity.hpp>
 #include <libmfpic/ParticleOperations.hpp>
 #include <libmfpic/ReflectingParticleBoundary.hpp>
 
@@ -235,6 +236,51 @@ TEST(BGKRelaxationOperations, RelaxedParticlesUseVarianceReducedMomentsWhenReque
     const double pic_value = euler::evaluateMaxwellian(pic_primitive_state, relaxed_particle.velocity, default_species);
     EXPECT_THAT(relaxed_particle.particle_distribution_function_value, DoubleNear(expected_value, 1.0e-12 * expected_value));
     EXPECT_THAT(relaxed_particle.particle_distribution_function_value, Not(DoubleNear(pic_value, 1.0e-6 * pic_value)));
+  }
+}
+
+TEST(BGKRelaxationOperations, LikelihoodRatioRescalesStoredValueByRatioOfMaxwelliansAtNewAndOldVelocity) {
+  Discretization discretization(&mesh, order);
+  ParticleOperations particle_operations(
+    discretization,
+    empty_particle_boundary_factory_list,
+    default_reflecting_particle_boundary_factory,
+    one_species
+  );
+  ParticleContainer unrelaxed_particles;
+  const std::vector<mfem::Vector> velocities {mfem::Vector{100, 200, 300}, mfem::Vector{142, 834, 123}, mfem::Vector{721, 175, 435}};
+  const std::vector<double> distribution_function_values {2.0, 3.0, 5.0};
+  for (const auto [velocity, distribution_function_value] : std::views::zip(velocities, distribution_function_values)) {
+    unrelaxed_particles.addParticle(Particle{
+      .velocity=velocity,
+      .species=default_species,
+      .weight=1.0,
+      .particle_distribution_function_value=distribution_function_value});
+  }
+
+  const ParticleMoments moments = particle_operations.getParticleMoments(unrelaxed_particles);
+  const mfem::Vector primitive_state {
+    moments.number_density.at(default_species)(0),
+    moments.bulk_velocity.at(default_species)(0, 0),
+    moments.bulk_velocity.at(default_species)(1, 0),
+    moments.bulk_velocity.at(default_species)(2, 0),
+    moments.temperature.at(default_species)(0)};
+
+  ParticleContainer relaxed_particles = unrelaxed_particles;
+  constexpr double collision_frequency = 1.0;
+  BGKRelaxationOperations relaxer(
+    collision_frequency, default_species, BGKRelaxationOperations::DistributionFunctionUpdate::LikelihoodRatio);
+  constexpr double dt = 1.0e15 / collision_frequency;
+  RandomNumberGenerator generator;
+  relaxer.performCollisions(dt, generator, relaxed_particles, particle_operations, nullptr, nullptr);
+
+  ASSERT_EQ(unrelaxed_particles.numParticles(), relaxed_particles.numParticles());
+  for (const auto [unrelaxed_particle, relaxed_particle] : std::views::zip(unrelaxed_particles, relaxed_particles)) {
+    const double likelihood_ratio =
+      euler::evaluateMaxwellian(primitive_state, relaxed_particle.velocity, default_species) /
+      euler::evaluateMaxwellian(primitive_state, unrelaxed_particle.velocity, default_species);
+    const double expected_value = unrelaxed_particle.particle_distribution_function_value * likelihood_ratio;
+    EXPECT_THAT(relaxed_particle.particle_distribution_function_value, DoubleNear(expected_value, 1.0e-10 * expected_value));
   }
 }
 

@@ -1,14 +1,20 @@
 #include <libmfpic/BGKRelaxationOperations.hpp>
 #include <libmfpic/BuildVarianceReductionParametersFromYaml.hpp>
+#include <libmfpic/Constants.hpp>
 #include <libmfpic/Euler.hpp>
 #include <libmfpic/GenerateMaxwellianVelocity.hpp>
 #include <libmfpic/ParticleOperations.hpp>
 
 namespace mfpic {
 
-BGKRelaxationOperations::BGKRelaxationOperations(double collision_frequency, const Species& species_to_relax)
+BGKRelaxationOperations::BGKRelaxationOperations(
+  double collision_frequency,
+  const Species& species_to_relax,
+  DistributionFunctionUpdate distribution_function_update
+)
 : collision_frequency_(collision_frequency),
-  species_to_relax_(species_to_relax)
+  species_to_relax_(species_to_relax),
+  distribution_function_update_(distribution_function_update)
 {
 }
 
@@ -57,17 +63,32 @@ void BGKRelaxationOperations::performCollisions(
       const int element = particle.element;
       const mfem::Vector bulk_velocity(bulk_velocities.at(species_to_relax_).GetColumn(element), 3);
       const double temperature = temperatures.at(species_to_relax_)[element];
+      const mfem::Vector old_velocity = particle.velocity;
       particle.velocity = generateMaxwellianVelocity(bulk_velocity, temperature, species_to_relax_.mass, generator,velocity_dims);
 
-      const mfem::Vector primitive_state {
-        number_densities.at(species_to_relax_)(element),
-        bulk_velocity(0),
-        bulk_velocity(1),
-        bulk_velocity(2),
-        temperature};
+      if (distribution_function_update_ == DistributionFunctionUpdate::LikelihoodRatio) {
+        double old_squared_peculiar_speed = 0.0;
+        double new_squared_peculiar_speed = 0.0;
+        for (int idim = 0; idim < velocity_dims; idim++) {
+          old_squared_peculiar_speed += (old_velocity(idim) - bulk_velocity(idim)) * (old_velocity(idim) - bulk_velocity(idim));
+          new_squared_peculiar_speed += (particle.velocity(idim) - bulk_velocity(idim)) * (particle.velocity(idim) - bulk_velocity(idim));
+        }
+        const double inverse_twice_squared_thermal_speed =
+          species_to_relax_.mass / (2.0 * constants::boltzmann_constant * temperature);
+        particle.particle_distribution_function_value *=
+          std::exp(-inverse_twice_squared_thermal_speed * (new_squared_peculiar_speed - old_squared_peculiar_speed));
+      }
+      else if (distribution_function_update_ == DistributionFunctionUpdate::Reset) {
+        const mfem::Vector primitive_state {
+          number_densities.at(species_to_relax_)(element),
+          bulk_velocity(0),
+          bulk_velocity(1),
+          bulk_velocity(2),
+          temperature};
 
-      const mfem::Vector particle_velocity(particle.velocity.GetData(), velocity_dims);
-      particle.particle_distribution_function_value = euler::evaluateMaxwellian(primitive_state, particle_velocity, species_to_relax_);
+        const mfem::Vector particle_velocity(particle.velocity.GetData(), velocity_dims);
+        particle.particle_distribution_function_value = euler::evaluateMaxwellian(primitive_state, particle_velocity, species_to_relax_);
+      }
     }
   }
 }
