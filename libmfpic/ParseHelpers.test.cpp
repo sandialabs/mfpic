@@ -54,6 +54,12 @@ TEST(ParseHelpers, SpeciesNamesMustBeASequenceOfExistingSpecies) {
     "Species \"electron\" was not created in the Species block!");
 }
 
+TEST(ParseHelpers, RequiredDouble) {
+  EXPECT_DOUBLE_EQ(parseRequiredDouble(YAML::Load("Amplitude: -2.5"), "Amplitude"), -2.5);
+  EXPECT_DOUBLE_EQ(parseRequiredDouble(YAML::Load("Amplitude: 0."), "Amplitude"), 0.0);
+  expectThrowsWithMessage([]() { parseRequiredDouble(YAML::Load("Other: 1"), "Amplitude"); }, "Amplitude is required!");
+}
+
 TEST(ParseHelpers, RequiredPositiveDouble) {
   EXPECT_DOUBLE_EQ(parseRequiredPositiveDouble(YAML::Load("Temperature: 2.5"), "Temperature"), 2.5);
   expectThrowsWithMessage(
