@@ -66,13 +66,6 @@ void BGKRelaxationOperations::performCollisions(
       const mfem::Vector old_velocity = particle.velocity;
       particle.velocity = generateMaxwellianVelocity(bulk_velocity, temperature, species_to_relax_.mass, generator,velocity_dims);
 
-      /*
-       * TODO: Neither update guards against degenerate elements, e.g. a non-positive or non-finite
-       * temperature (or, for Reset, number density), or a non-finite stored value. Reset writes a NaN
-       * that is overwritten at the particle's next relaxation, but LikelihoodRatio multiplies it into
-       * the stored value permanently. Whether to skip the update, fall back to Reset, or fall back to
-       * the standard PIC moments in such elements is still to be decided.
-       */
       if (distribution_function_update_ == DistributionFunctionUpdate::LikelihoodRatio) {
         double old_squared_peculiar_speed = 0.0;
         double new_squared_peculiar_speed = 0.0;
