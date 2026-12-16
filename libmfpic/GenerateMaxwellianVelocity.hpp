@@ -26,14 +26,19 @@ mfem::Vector generateMaxwellianVelocity(
 );
 
 /**
- * @brief Generate the velocity of a particle crossing a surface from a non-drifting Maxwellian gas.
+ * @brief Generate the velocity of a particle crossing a surface from a drifting Maxwellian gas.
  *
- * The component along @a normal is drawn from the flux-weighted (Rayleigh) distribution
- * \f$ f(v_n) \propto v_n \exp(-v_n^2 / 2\sigma^2) \f$ for \f$ v_n = \vec{v} \cdot \hat{n} > 0 \f$,
- * where \f$ \sigma = \sqrt{k_B T / m} \f$.
- * The components perpendicular to @a normal are drawn from a Maxwellian.
+ * With \f$ u_n = \vec{u} \cdot \hat{n} \f$ the drift along @a normal, the component along @a normal is drawn from
+ * the flux-weighted distribution \f$ f(v_n) \propto v_n \exp(-(v_n - u_n)^2 / 2\sigma^2) \f$
+ * for \f$ v_n = \vec{v} \cdot \hat{n} > 0 \f$, where \f$ \sigma = \sqrt{k_B T / m} \f$.
+ * The components perpendicular to @a normal are drawn from a Maxwellian about the tangential part of @a bulk_velocity.
+ * For zero @a bulk_velocity the normal component follows the Rayleigh distribution
+ * \f$ f(v_n) \propto v_n \exp(-v_n^2 / 2\sigma^2) \f$.
+ * The drift may be much faster than the thermal speed, to model a nearly cold beam.
  *
  * @param[in]     normal             Normal vector of surface that the particle crosses, of length 3.
+ * @param[in]     bulk_velocity      Bulk (mean) velocity of the gas, of length 3.
+ *                                   Components beyond @a velocity_dims must be zero.
  * @param[in]     temperature        Temperature of distribution, must be positive.
  * @param[in]     mass               Mass of species.
  * @param[in,out] generator          Random number generator.
@@ -43,6 +48,7 @@ mfem::Vector generateMaxwellianVelocity(
  */
 mfem::Vector generateMaxwellianFluxVelocity(
   const mfem::Vector& normal,
+  const mfem::Vector& bulk_velocity,
   double temperature,
   double mass,
   RandomNumberGenerator& generator,
