@@ -86,7 +86,9 @@ mfem::Vector MaxwellianParticleBoundarySource::generateVelocity_(
 ) const {
   mfem::Vector inward_unit_normal = outward_unit_normal;
   inward_unit_normal *= -1.0;
-  return generateMaxwellianFluxVelocity(inward_unit_normal, temperature_, species_.mass, generator, velocity_dims_);
+  const mfem::Vector zero_bulk_velocity({0.0, 0.0, 0.0});
+  return generateMaxwellianFluxVelocity(
+    inward_unit_normal, zero_bulk_velocity, temperature_, species_.mass, generator, velocity_dims_);
 }
 
 } // namespace mfpic
