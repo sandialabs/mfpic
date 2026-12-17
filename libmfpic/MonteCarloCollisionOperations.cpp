@@ -83,7 +83,6 @@ void MonteCarloCollisionOperations::performCollisions(
   };
 
   std::uniform_real_distribution<double> unit_interval_distribution;
-  std::vector<double> channel_collision_frequencies(channels_.size());
   ParticleContainer created_particles;
   int num_majorant_violations = 0;
   for (Particle& particle : particles) {
