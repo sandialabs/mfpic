@@ -27,9 +27,14 @@ std::shared_ptr<mfem::Mesh> makeUnitMesh(int mesh_dimension) {
   }
 }
 
-std::vector<std::unique_ptr<ParticleBoundarySource>> buildFromString(const std::string& yaml_string, int mesh_dimension = 1) {
+std::vector<std::unique_ptr<ParticleBoundarySource>> buildFromString(
+  const std::string& yaml_string,
+  int mesh_dimension = 1,
+  int num_velocity_dims = velocity_dims)
+{
   const YAML::Node node = YAML::Load(yaml_string);
-  return buildParticleBoundarySourcesFromYAML(node["Boundary Sources"], species_map, makeUnitMesh(mesh_dimension), velocity_dims);
+  return buildParticleBoundarySourcesFromYAML(
+    node["Boundary Sources"], species_map, makeUnitMesh(mesh_dimension), num_velocity_dims);
 }
 
 const MaxwellianParticleBoundarySource& asMaxwellian(const std::unique_ptr<ParticleBoundarySource>& boundary_source) {
@@ -40,9 +45,13 @@ const MaxwellianParticleBoundarySource& asMaxwellian(const std::unique_ptr<Parti
   return *maxwellian;
 }
 
-void expectThrowsWithMessage(const std::string& yaml_string, const std::string& message) {
+void expectThrowsWithMessage(
+  const std::string& yaml_string,
+  const std::string& message,
+  int num_velocity_dims = velocity_dims)
+{
   EXPECT_THAT(
-    [&]() {buildFromString(yaml_string);},
+    [&]() {buildFromString(yaml_string, 1, num_velocity_dims);},
     ThrowsMessage<std::logic_error>(HasSubstr(message))
   );
 }
@@ -195,6 +204,91 @@ TEST(ParticleBoundarySourcesFactory, TemperatureMustBePositive) {
     "      Flux Density: 1.\n"
     "      Temperature: -1.\n",
     "Temperature is nonpositive!");
+}
+
+TEST(ParticleBoundarySourcesFactory, BulkVelocityDefaultsToZero) {
+  const auto boundary_sources = buildFromString(
+    "Boundary Sources:\n"
+    "  - Species: [electron]\n"
+    "    Side: left\n"
+    "    Number of Macroparticles per Species per Timestep: 1\n"
+    "    Maxwellian:\n"
+    "      Flux Density: 1.\n"
+    "      Temperature: 1.\n");
+
+  ASSERT_EQ(boundary_sources.size(), 1u);
+  const mfem::Vector& bulk_velocity = asMaxwellian(boundary_sources[0]).getBulkVelocity();
+  ASSERT_EQ(bulk_velocity.Size(), 3);
+  for (int dimension = 0; dimension < 3; dimension++) {
+    EXPECT_DOUBLE_EQ(bulk_velocity[dimension], 0.0);
+  }
+}
+
+TEST(ParticleBoundarySourcesFactory, BulkVelocityIsParsed) {
+  const auto boundary_sources = buildFromString(
+    "Boundary Sources:\n"
+    "  - Species: [electron]\n"
+    "    Side: left\n"
+    "    Number of Macroparticles per Species per Timestep: 1\n"
+    "    Maxwellian:\n"
+    "      Flux Density: 1.\n"
+    "      Temperature: 1.\n"
+    "      Bulk Velocity: [1.0e7, -2.0, 3.0]\n");
+
+  ASSERT_EQ(boundary_sources.size(), 1u);
+  const mfem::Vector& bulk_velocity = asMaxwellian(boundary_sources[0]).getBulkVelocity();
+  const mfem::Vector expected_bulk_velocity({1.0e7, -2.0, 3.0});
+  ASSERT_EQ(bulk_velocity.Size(), 3);
+  for (int dimension = 0; dimension < 3; dimension++) {
+    EXPECT_DOUBLE_EQ(bulk_velocity[dimension], expected_bulk_velocity[dimension]);
+  }
+}
+
+TEST(ParticleBoundarySourcesFactory, BulkVelocityMustHaveLength3) {
+  expectThrowsWithMessage(
+    "Boundary Sources:\n"
+    "  - Species: [electron]\n"
+    "    Side: left\n"
+    "    Number of Macroparticles per Species per Timestep: 1\n"
+    "    Maxwellian:\n"
+    "      Flux Density: 1.\n"
+    "      Temperature: 1.\n"
+    "      Bulk Velocity: [1.0e7]\n",
+    "Bulk Velocity does not have length 3!");
+}
+
+TEST(ParticleBoundarySourcesFactory, BulkVelocityComponentsBeyondVelocityDimensionsMustBeZero) {
+  constexpr int num_velocity_dims = 1;
+  expectThrowsWithMessage(
+    "Boundary Sources:\n"
+    "  - Species: [electron]\n"
+    "    Side: left\n"
+    "    Number of Macroparticles per Species per Timestep: 1\n"
+    "    Maxwellian:\n"
+    "      Flux Density: 1.\n"
+    "      Temperature: 1.\n"
+    "      Bulk Velocity: [1.0e7, 1.0, 0.0]\n",
+    "Bulk Velocity has a nonzero component 1, but there are only 1 velocity dimensions!",
+    num_velocity_dims);
+}
+
+TEST(ParticleBoundarySourcesFactory, BulkVelocityAlongVelocityDimensionsIsAcceptedInReducedDimensions) {
+  constexpr int mesh_dimension = 1;
+  constexpr int num_velocity_dims = 1;
+  const auto boundary_sources = buildFromString(
+    "Boundary Sources:\n"
+    "  - Species: [electron]\n"
+    "    Side: left\n"
+    "    Number of Macroparticles per Species per Timestep: 1\n"
+    "    Maxwellian:\n"
+    "      Flux Density: 1.\n"
+    "      Temperature: 1.\n"
+    "      Bulk Velocity: [1.0e7, 0.0, 0.0]\n",
+    mesh_dimension,
+    num_velocity_dims);
+
+  ASSERT_EQ(boundary_sources.size(), 1u);
+  EXPECT_DOUBLE_EQ(asMaxwellian(boundary_sources[0]).getBulkVelocity()[0], 1.0e7);
 }
 
 TEST(ParticleBoundarySourcesFactory, BoundarySourceTypeIsRequired) {
