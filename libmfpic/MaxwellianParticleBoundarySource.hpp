@@ -31,6 +31,8 @@ public:
    * @param[in] num_particles_per_timestep Number of macroparticles injected per time step.
    * @param[in] flux_density               Number of physical particles crossing the boundary per unit area per unit time.
    * @param[in] temperature                Temperature of the Maxwellian gas.
+   * @param[in] bulk_velocity              Bulk (mean) velocity of the Maxwellian gas, of length 3.
+   *                                       Components beyond @a velocity_dims must be zero.
    * @param[in] velocity_dims              Number of velocity dimensions.
    */
   MaxwellianParticleBoundarySource(
@@ -40,6 +42,7 @@ public:
     int num_particles_per_timestep,
     double flux_density,
     double temperature,
+    const mfem::Vector& bulk_velocity,
     int velocity_dims
   );
 
@@ -82,6 +85,9 @@ public:
   /// Get the temperature of the Maxwellian gas.
   double getTemperature() const;
 
+  /// Get the bulk (mean) velocity of the Maxwellian gas.
+  const mfem::Vector& getBulkVelocity() const;
+
 private:
   /**
    * @brief Draw the velocity of a particle entering the domain through the boundary.
@@ -107,6 +113,9 @@ private:
 
   /// Temperature of the Maxwellian gas.
   double temperature_;
+
+  /// Bulk (mean) velocity of the Maxwellian gas, of length 3.
+  mfem::Vector bulk_velocity_;
 
   /// Number of velocity dimensions.
   int velocity_dims_;
