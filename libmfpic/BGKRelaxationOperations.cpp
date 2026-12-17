@@ -5,6 +5,8 @@
 #include <libmfpic/GenerateMaxwellianVelocity.hpp>
 #include <libmfpic/ParticleOperations.hpp>
 
+#include <cmath>
+
 namespace mfpic {
 
 BGKRelaxationOperations::BGKRelaxationOperations(
@@ -48,7 +50,7 @@ void BGKRelaxationOperations::performCollisions(
   }
   auto number_densities = particle_moments.number_density;
   auto bulk_velocities = particle_moments.bulk_velocity;
-  auto temperatures = particle_moments.temperature;
+  auto temperatures = particle_moments.plug_in_temperature;
 
   std::uniform_real_distribution<double> uniform_unit_interval_distribution;
   const int velocity_dims = particle_operations.getVelocityDims();
@@ -63,6 +65,9 @@ void BGKRelaxationOperations::performCollisions(
       const int element = particle.element;
       const mfem::Vector bulk_velocity(bulk_velocities.at(species_to_relax_).GetColumn(element), 3);
       const double temperature = temperatures.at(species_to_relax_)[element];
+      if (not (std::isfinite(temperature) and temperature > 0.0)) {
+        continue;
+      }
       const mfem::Vector old_velocity = particle.velocity;
       particle.velocity = generateMaxwellianVelocity(bulk_velocity, temperature, species_to_relax_.mass, generator,velocity_dims);
 
