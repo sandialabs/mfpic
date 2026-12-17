@@ -3,6 +3,7 @@ add_library(libmfpic
   BGKRelaxationOperations.cpp
   BoundaryDistribution.cpp
   BuildCollisionOperationsFromYaml.cpp
+  BuildCrossSectionFromYaml.cpp
   BuildElectrostaticFieldOperationsFromYaml.cpp
   BuildOutputParametersFromYaml.cpp
   BuildParticleBoundariesFromYaml.cpp
@@ -76,6 +77,7 @@ mfpic_unit_test(AbsorbingParticleBoundary)
 mfpic_unit_test(BGKRelaxationOperations)
 mfpic_unit_test(BoundaryDistribution)
 mfpic_unit_test(BuildCollisionOperationsFromYaml)
+mfpic_unit_test(BuildCrossSectionFromYaml)
 mfpic_unit_test(BuildElectrostaticFieldOperationsFromYaml)
 mfpic_unit_test(BuildOutputParametersFromYaml)
 mfpic_unit_test(BuildParticleBoundariesFromYaml)
