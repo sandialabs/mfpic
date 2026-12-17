@@ -38,9 +38,11 @@ ParticleOperations::ParticleOperations(
     particle_moments_.number_density.insert({species, mfem::Vector(mesh.GetNE())});
     particle_moments_.bulk_velocity.insert({species, mfem::DenseMatrix(3, mesh.GetNE())});
     particle_moments_.temperature.insert({species, mfem::Vector(mesh.GetNE())});
+    particle_moments_.plug_in_temperature.insert({species, mfem::Vector(mesh.GetNE())});
     variance_reduced_particle_moments_.number_density.insert({species, mfem::Vector(mesh.GetNE())});
     variance_reduced_particle_moments_.bulk_velocity.insert({species, mfem::DenseMatrix(3, mesh.GetNE())});
     variance_reduced_particle_moments_.temperature.insert({species, mfem::Vector(mesh.GetNE())});
+    variance_reduced_particle_moments_.plug_in_temperature.insert({species, mfem::Vector(mesh.GetNE())});
     sum_of_weights_.insert({species, mfem::Vector(mesh.GetNE())});
   }
 
@@ -515,6 +517,8 @@ std::unordered_map<Species, mfem::Vector>& ParticleOperations::getTemperature_(c
 
   for (auto & species_and_temperature : particle_moments_.temperature)
     species_and_temperature.second = 0.0;
+  for (auto & species_and_temperature : particle_moments_.plug_in_temperature)
+    species_and_temperature.second = 0.0;
 
   if (sum_weights) this->sumParticleWeights_(particles);
   if (compute_bulk_velocity) this->getBulkVelocity_(particles, false);
@@ -541,6 +545,9 @@ std::unordered_map<Species, mfem::Vector>& ParticleOperations::getTemperature_(c
     mfem::Vector fluctuation_velocity(velocity_dims_);
     subtract(mfem::Vector(particle.velocity.GetData(), velocity_dims_), bulk_velocity_in_element, fluctuation_velocity);
     const double norm_squared = fluctuation_velocity * fluctuation_velocity;
+    particle_moments_.plug_in_temperature.at(species)(elem_id) +=
+      norm_squared * particle.weight * particle.species.mass /
+      (velocity_dims_ * constants::boltzmann_constant * sum_of_weights_in_element);
 
     const double sum_of_squared_weights_in_element = sum_of_squared_weights.at(species)(elem_id);
     const double sum_of_weights_in_element_squared = std::pow(sum_of_weights_in_element, 2.0);
@@ -580,6 +587,8 @@ ParticleOperations::getVarianceReducedTemperature_(
   for (auto& species_and_temperature : variance_reduced_particle_moments_.temperature) {
     const Species& species = species_and_temperature.first;
     species_and_temperature.second = particle_moments_.temperature.at(species);
+    variance_reduced_particle_moments_.plug_in_temperature.at(species) =
+      particle_moments_.plug_in_temperature.at(species);
   }
 
   /*
@@ -716,6 +725,9 @@ ParticleOperations::getVarianceReducedTemperature_(
 
       double& temperature = uncorrected_temperature.at(species)(elem_id);
       temperature += low_fidelity_temperature_contribution;
+      if (std::isfinite(temperature) && temperature > 0.0) {
+        variance_reduced_particle_moments_.plug_in_temperature.at(species)(elem_id) = temperature;
+      }
       const double squared_mass = corrected_mass * corrected_mass;
       const double squared_residual_weight_sum = residual_weight_squared_sum.at(species)(elem_id);
       const double bias_denominator = squared_mass - squared_residual_weight_sum;

@@ -23,6 +23,7 @@ struct ParticleMoments
   std::unordered_map<Species, mfem::Vector> number_density;
   std::unordered_map<Species, mfem::DenseMatrix> bulk_velocity;
   std::unordered_map<Species, mfem::Vector> temperature;
+  std::unordered_map<Species, mfem::Vector> plug_in_temperature;
 };
 
 class ParticleOperations {
