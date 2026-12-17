@@ -460,12 +460,18 @@ so it is moved inward for a random fraction of the time step without the electri
 Particles that leave the domain through an absorbing boundary during this partial step are removed.
 
 The boundary source types are:
-- **``Maxwellian``**: Particles crossing the side from a non-drifting Maxwellian gas.
-  The normal velocity follows the flux-weighted distribution
-  $f(v_n) \propto v_n \exp(-v_n^2 / 2\sigma^2)$ with $\sigma = \sqrt{k_B T / m}$,
-  and the tangential velocities are Maxwellian.
-  - **``Flux Density``**: Number of physical particles crossing the side per unit area per unit time ($\mathrm{m^{-2} s^{-1}}$).
-  - **``Temperature``**: Temperature of the gas (K).
+- **``Maxwellian``**: Particles crossing the side from a drifting Maxwellian gas just outside it.
+  With $\hat{n}$ the inward unit normal, $\mathbf{u}$ the bulk velocity, and $u_n = \mathbf{u} \cdot \hat{n}$,
+  the normal velocity $v_n = \mathbf{v} \cdot \hat{n}$ follows the flux-weighted distribution
+  $f(v_n) \propto v_n \exp(-(v_n - u_n)^2 / 2\sigma^2)$ for $v_n > 0$, with $\sigma = \sqrt{k_B T / m}$,
+  and the tangential velocities are Maxwellian about the tangential part of $\mathbf{u}$.
+  - **``Flux Density``**: Number of physical particles crossing the side inward per unit area per unit time ($\mathrm{m^{-2} s^{-1}}$).
+    This is the actual injected flux, including the effect of the drift, and is the same at every point of the side.
+  - **``Temperature``**: Temperature of the gas (K). This is required to be positive.
+  - **``Bulk Velocity``**: Bulk velocity $\mathbf{u}$ of the gas (m/s), a list of 3 doubles (default: [0.0, 0.0, 0.0]).
+    With ``Number of Velocity Dimensions`` $d < 3$, components beyond $d$ must be zero.
+    A drift much faster than $\sigma$ along $\hat{n}$ gives a nearly cold beam, with every particle entering at close to $u_n$.
+    A drift away from the domain ($u_n < 0$) is allowed but makes injection slow when $|u_n| \gg \sigma$.
 
 #### Example
 ```yaml
@@ -478,6 +484,21 @@ Particles:
               Flux Density: 1.0e20
               Temperature: 11600.0
 ```
+injects protons and electrons through the left side from a non-drifting Maxwellian gas.
+
+```yaml
+Particles:
+    Boundary Sources:
+        - Species: [electron]
+          Side: left
+          Number of Macroparticles per Species per Timestep: 100
+          Maxwellian:
+              Flux Density: 6.24e24
+              Temperature: 1160.0
+              Bulk Velocity: [1.87e7, 0.0, 0.0]
+```
+injects a nearly cold 1 keV electron beam with a temperature of 0.1 eV and a current density of 100 A/cm$^2$
+through the left side.
 
 ### Particle Boundary Conditions
 The particle boundary conditions are defined under the `Boundary Conditions`
