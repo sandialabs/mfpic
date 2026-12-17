@@ -1811,6 +1811,27 @@ struct OneDimensionalMaxwellianVarianceReductionSetup {
   }
 };
 
+TEST(ParticleOperations, PlugInTemperatureOmitsTheSmallSampleBiasCorrection) {
+  OneDimensionalMaxwellianVarianceReductionSetup setup;
+  for (Particle& particle : setup.particles) {
+    particle.weight = 1.0;
+  }
+
+  const ParticleMoments moments = setup.particle_operations.getParticleMoments(setup.particles);
+
+  std::vector<int> num_particles_per_cell(setup.num_elems, 0);
+  for (const Particle& particle : setup.particles) {
+    num_particles_per_cell[particle.element] += 1;
+  }
+  for (int elem_id = 0; elem_id < setup.num_elems; ++elem_id) {
+    const int num_particles_in_cell = num_particles_per_cell[elem_id];
+    if (num_particles_in_cell == 0) continue;
+    const double temperature = moments.temperature.at(setup.species)(elem_id);
+    const double expected = temperature * (num_particles_in_cell - 1.0) / num_particles_in_cell;
+    EXPECT_NEAR(moments.plug_in_temperature.at(setup.species)(elem_id), expected, 1e-12 * temperature);
+  }
+}
+
 TEST(ParticleOperations, VarianceReducedChargeWithUniformMaxwellianIsExactWithoutLowFidelityModel) {
   OneDimensionalMaxwellianVarianceReductionSetup setup;
   setup.useUniformMaxwellian(setup.number_density);
