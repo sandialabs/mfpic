@@ -5,6 +5,7 @@
 #include <yaml-cpp/yaml.h>
 
 #include <array>
+#include <functional>
 #include <string_view>
 
 namespace mfpic {
@@ -20,12 +21,12 @@ std::shared_ptr<const CollisionProcess> buildIsotropicElasticProcessFromYaml(
 
 struct CollisionProcessType {
   std::string_view name;
-  std::shared_ptr<const CollisionProcess> (*build)(
+  std::function<std::shared_ptr<const CollisionProcess>(
     const YAML::Node& process_node,
-    const std::unordered_map<std::string, Species>& species_map);
+    const std::unordered_map<std::string, Species>& species_map)> build;
 };
 
-constexpr std::array collision_process_types{
+const std::array collision_process_types{
   CollisionProcessType{"Isotropic Elastic", buildIsotropicElasticProcessFromYaml},
 };
 
