@@ -6,6 +6,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 namespace {
 
 using namespace mfpic;
@@ -17,6 +19,7 @@ const std::vector<std::shared_ptr<ParticleBoundaryFactory>> no_particle_boundary
 constexpr double flux_density = 1.0e20;
 constexpr double temperature = 11600.0;
 constexpr int left_boundary_attribute_1d = 1;
+const mfem::Vector zero_bulk_velocity({0.0, 0.0, 0.0});
 
 struct BoundarySourceTestSetup {
   std::shared_ptr<mfem::Mesh> mesh;
@@ -44,7 +47,7 @@ TEST(MaxwellianParticleBoundarySource, CreatesRequestedNumberOfParticlesWithFlux
     std::make_shared<ReflectingParticleBoundaryFactory>());
   constexpr int num_particles = 50;
   MaxwellianParticleBoundarySource source(
-    setup.mesh, left_boundary_attribute_1d, proton_species, num_particles, flux_density, temperature, 3);
+    setup.mesh, left_boundary_attribute_1d, proton_species, num_particles, flux_density, temperature, zero_bulk_velocity, 3);
   RandomNumberGenerator generator;
   const double dt = 1.0e-3 * domain_length / thermalSpeed();
 
@@ -68,7 +71,7 @@ TEST(MaxwellianParticleBoundarySource, ParticlesArePushedInwardByLessThanOneTime
     std::make_shared<ReflectingParticleBoundaryFactory>());
   constexpr int num_particles = 500;
   MaxwellianParticleBoundarySource source(
-    setup.mesh, left_boundary_attribute_1d, proton_species, num_particles, flux_density, temperature, 3);
+    setup.mesh, left_boundary_attribute_1d, proton_species, num_particles, flux_density, temperature, zero_bulk_velocity, 3);
   RandomNumberGenerator generator;
   const double dt = 0.05 * domain_length / thermalSpeed();
 
@@ -94,7 +97,7 @@ TEST(MaxwellianParticleBoundarySource, ParticlesCrossingAbsorbingBoundaryDuringP
     std::make_shared<AbsorbingParticleBoundaryFactory>());
   constexpr int num_particles = 1000;
   MaxwellianParticleBoundarySource source(
-    setup.mesh, left_boundary_attribute_1d, proton_species, num_particles, flux_density, temperature, 3);
+    setup.mesh, left_boundary_attribute_1d, proton_species, num_particles, flux_density, temperature, zero_bulk_velocity, 3);
   RandomNumberGenerator generator;
   const double dt = 2.0 * domain_length / thermalSpeed();
 
@@ -116,7 +119,7 @@ TEST(MaxwellianParticleBoundarySource, ParticlesEnter2DDomainThroughTopSide) {
   BoundarySourceTestSetup setup(mesh, std::make_shared<ReflectingParticleBoundaryFactory>());
   constexpr int num_particles = 300;
   MaxwellianParticleBoundarySource source(
-    setup.mesh, top_boundary_attribute_2d, proton_species, num_particles, flux_density, temperature, 3);
+    setup.mesh, top_boundary_attribute_2d, proton_species, num_particles, flux_density, temperature, zero_bulk_velocity, 3);
   RandomNumberGenerator generator;
   const double dt = 0.02 / thermalSpeed();
 
@@ -135,14 +138,88 @@ TEST(MaxwellianParticleBoundarySource, ThrowsIfBoundaryAttributeHasNoFaces) {
   constexpr int nonexistent_boundary_attribute = 7;
 
   EXPECT_THROW(
-    MaxwellianParticleBoundarySource(mesh, nonexistent_boundary_attribute, proton_species, 1, flux_density, temperature, 3),
+    MaxwellianParticleBoundarySource(mesh, nonexistent_boundary_attribute, proton_species, 1, flux_density, temperature, zero_bulk_velocity, 3),
     std::logic_error);
+}
+
+TEST(MaxwellianParticleBoundarySource, GetBulkVelocityReturnsConstructorArgument) {
+  const auto mesh = std::make_shared<mfem::Mesh>(mfem::Mesh::MakeCartesian1D(4, 1.0));
+  const mfem::Vector bulk_velocity({1.0e4, -2.0e3, 3.0e2});
+  const MaxwellianParticleBoundarySource source(
+    mesh, left_boundary_attribute_1d, proton_species, 1, flux_density, temperature, bulk_velocity, 3);
+
+  ASSERT_EQ(source.getBulkVelocity().Size(), 3);
+  for (int dimension = 0; dimension < 3; dimension++) {
+    EXPECT_DOUBLE_EQ(source.getBulkVelocity()[dimension], bulk_velocity[dimension]);
+  }
+}
+
+TEST(MaxwellianParticleBoundarySource, InjectedNormalVelocitiesFollowNormalDrift) {
+  constexpr double domain_length = 1.0;
+  constexpr int num_elements = 10;
+  BoundarySourceTestSetup setup(
+    std::make_shared<mfem::Mesh>(mfem::Mesh::MakeCartesian1D(num_elements, domain_length)),
+    std::make_shared<ReflectingParticleBoundaryFactory>());
+  constexpr int num_particles = 20000;
+  constexpr double normal_speed_ratio = 3.0;
+  const mfem::Vector bulk_velocity({normal_speed_ratio * thermalSpeed(), 0.0, 0.0});
+  MaxwellianParticleBoundarySource source(
+    setup.mesh, left_boundary_attribute_1d, proton_species, num_particles, flux_density, temperature, bulk_velocity, 1);
+  RandomNumberGenerator generator;
+  const double dt = 1.0e-3 * domain_length / thermalSpeed();
+
+  const ParticleContainer particles = source.loadParticles(generator, setup.particle_operations, dt);
+
+  ASSERT_EQ(particles.numParticles(), num_particles);
+  double mean_normal_speed = 0.0;
+  for (const Particle& particle : particles) {
+    EXPECT_GT(particle.velocity[0], 0.0);
+    mean_normal_speed += particle.velocity[0] / num_particles;
+  }
+
+  // Mean of the flux-weighted normal speed, sigma (s + Phi(s) / (phi(s) + s Phi(s))), with s = u_n / sigma.
+  const double standard_normal_pdf = std::exp(-0.5 * normal_speed_ratio * normal_speed_ratio) / std::sqrt(2.0 * M_PI);
+  const double standard_normal_cdf = 0.5 * std::erfc(-normal_speed_ratio / std::sqrt(2.0));
+  const double expected_mean_normal_speed = thermalSpeed() * (normal_speed_ratio
+    + standard_normal_cdf / (standard_normal_pdf + normal_speed_ratio * standard_normal_cdf));
+  constexpr double relative_tolerance = 0.01;
+  EXPECT_NEAR(mean_normal_speed, expected_mean_normal_speed, relative_tolerance * expected_mean_normal_speed);
+}
+
+TEST(MaxwellianParticleBoundarySource, InjectedTangentialVelocitiesFollowTangentialDriftThrough2DTopSide) {
+  constexpr int num_elements_per_side = 4;
+  std::shared_ptr<mfem::Mesh> mesh = std::make_shared<mfem::Mesh>(
+    mfem::Mesh::MakeCartesian2D(num_elements_per_side, num_elements_per_side, mfem::Element::TRIANGLE));
+  constexpr int top_boundary_attribute_2d = 3;
+  BoundarySourceTestSetup setup(mesh, std::make_shared<ReflectingParticleBoundaryFactory>());
+  constexpr int num_particles = 20000;
+  const mfem::Vector bulk_velocity({2.0 * thermalSpeed(), -1.0 * thermalSpeed(), 0.5 * thermalSpeed()});
+  MaxwellianParticleBoundarySource source(
+    setup.mesh, top_boundary_attribute_2d, proton_species, num_particles, flux_density, temperature, bulk_velocity, 3);
+  RandomNumberGenerator generator;
+  const double dt = 1.0e-3 / thermalSpeed();
+
+  const ParticleContainer particles = source.loadParticles(generator, setup.particle_operations, dt);
+
+  ASSERT_EQ(particles.numParticles(), num_particles);
+  double mean_x_velocity = 0.0;
+  double mean_z_velocity = 0.0;
+  for (const Particle& particle : particles) {
+    EXPECT_LT(particle.velocity[1], 0.0);
+    mean_x_velocity += particle.velocity[0] / num_particles;
+    mean_z_velocity += particle.velocity[2] / num_particles;
+  }
+
+  // The standard error of each tangential mean is sigma / sqrt(num_particles), about 0.007 sigma.
+  constexpr double absolute_tolerance_in_thermal_speeds = 0.03;
+  EXPECT_NEAR(mean_x_velocity, bulk_velocity[0], absolute_tolerance_in_thermal_speeds * thermalSpeed());
+  EXPECT_NEAR(mean_z_velocity, bulk_velocity[2], absolute_tolerance_in_thermal_speeds * thermalSpeed());
 }
 
 TEST(MaxwellianParticleBoundarySource, DistributionFunctionIntegratesToNearWallDensityOverInwardVelocities) {
   const auto mesh = std::make_shared<mfem::Mesh>(mfem::Mesh::MakeCartesian1D(4, 1.0));
   const MaxwellianParticleBoundarySource source(
-    mesh, left_boundary_attribute_1d, proton_species, 1, flux_density, temperature, 1);
+    mesh, left_boundary_attribute_1d, proton_species, 1, flux_density, temperature, zero_bulk_velocity, 1);
 
   constexpr int num_intervals = 4000;
   const double max_speed = 10.0 * thermalSpeed();
@@ -162,7 +239,7 @@ TEST(MaxwellianParticleBoundarySource, DistributionFunctionIntegratesToNearWallD
 TEST(MaxwellianParticleBoundarySource, InwardVelocityTimesDistributionFunctionIntegratesToFluxDensityOverInwardVelocities) {
   const auto mesh = std::make_shared<mfem::Mesh>(mfem::Mesh::MakeCartesian1D(4, 1.0));
   const MaxwellianParticleBoundarySource source(
-    mesh, left_boundary_attribute_1d, proton_species, 1, flux_density, temperature, 1);
+    mesh, left_boundary_attribute_1d, proton_species, 1, flux_density, temperature, zero_bulk_velocity, 1);
 
   constexpr int num_intervals = 4000;
   const double max_speed = 10.0 * thermalSpeed();

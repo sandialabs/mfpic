@@ -12,6 +12,7 @@ MaxwellianParticleBoundarySource::MaxwellianParticleBoundarySource(
   int num_particles_per_timestep,
   double flux_density,
   double temperature,
+  const mfem::Vector& bulk_velocity,
   int velocity_dims
 )
   : species_(species)
@@ -19,6 +20,7 @@ MaxwellianParticleBoundarySource::MaxwellianParticleBoundarySource(
   , num_particles_per_timestep_(num_particles_per_timestep)
   , flux_density_(flux_density)
   , temperature_(temperature)
+  , bulk_velocity_(bulk_velocity)
   , velocity_dims_(velocity_dims)
   , boundary_distribution_(mesh, boundary_attribute)
 {}
@@ -80,15 +82,18 @@ double MaxwellianParticleBoundarySource::getTemperature() const {
   return temperature_;
 }
 
+const mfem::Vector& MaxwellianParticleBoundarySource::getBulkVelocity() const {
+  return bulk_velocity_;
+}
+
 mfem::Vector MaxwellianParticleBoundarySource::generateVelocity_(
   const mfem::Vector& outward_unit_normal,
   RandomNumberGenerator& generator
 ) const {
   mfem::Vector inward_unit_normal = outward_unit_normal;
   inward_unit_normal *= -1.0;
-  const mfem::Vector zero_bulk_velocity({0.0, 0.0, 0.0});
   return generateMaxwellianFluxVelocity(
-    inward_unit_normal, zero_bulk_velocity, temperature_, species_.mass, generator, velocity_dims_);
+    inward_unit_normal, bulk_velocity_, temperature_, species_.mass, generator, velocity_dims_);
 }
 
 } // namespace mfpic
