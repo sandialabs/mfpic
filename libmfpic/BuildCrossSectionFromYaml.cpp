@@ -6,6 +6,7 @@
 #include <yaml-cpp/yaml.h>
 
 #include <array>
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -24,10 +25,10 @@ std::shared_ptr<const CrossSection> buildTabulatedCrossSectionFromYaml(const YAM
 
 struct CrossSectionTypeToBuilder {
   std::string_view name;
-  std::shared_ptr<const CrossSection> (*build)(const YAML::Node& cross_section_node);
+  std::function<std::shared_ptr<const CrossSection>(const YAML::Node& cross_section_node)> build;
 };
 
-constexpr std::array cross_section_types{
+const std::array cross_section_types{
   CrossSectionTypeToBuilder{"Tabulated", buildTabulatedCrossSectionFromYaml},
 };
 
