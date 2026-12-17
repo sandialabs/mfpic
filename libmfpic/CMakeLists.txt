@@ -1,5 +1,6 @@
 add_library(libmfpic
   AbsorbingParticleBoundary.cpp
+  BackgroundGas.cpp
   BGKRelaxationOperations.cpp
   BoundaryDistribution.cpp
   BuildCollisionOperationsFromYaml.cpp
