@@ -288,7 +288,6 @@ TEST(MaxwellianParticleBoundarySource, DistributionFunctionIntegratesToNearWallD
 TEST(MaxwellianParticleBoundarySource, DistributionFunctionIntegratesToNearWallDensityAndFluxDensityWithDrift) {
   for (const double normal_speed_ratio : {-1.0, 0.5, 3.0, 50.0}) {
     SCOPED_TRACE("normal speed ratio " + std::to_string(normal_speed_ratio));
-    SCOPED_TRACE("left side");
     testDistributionFunctionMoments(left_boundary_attribute_1d, -1.0, normal_speed_ratio);
   }
 }
