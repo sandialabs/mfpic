@@ -47,7 +47,6 @@ TEST(ProductHistogramSmoother, OneBinGivesTheWeightedMeanValue) {
     weighted_mean += weight * value / total_weight;
   }
   EXPECT_DOUBLE_EQ(smoother.evaluate(mfem::Vector{0.5, 0.5}), weighted_mean);
-  EXPECT_DOUBLE_EQ(smoother.meanValue(), weighted_mean);
 }
 
 TEST(ProductHistogramSmoother, InOneDimensionGivesTheWeightedMeanValueInEachBin) {
@@ -113,16 +112,24 @@ TEST(ProductHistogramSmoother, DimensionWithoutSpreadHasASingleBin) {
   EXPECT_DOUBLE_EQ(smoother.evaluate(mfem::Vector{1.0, -4.0}), 3.0);
 }
 
-TEST(ProductHistogramSmoother, ValueIsNotFiniteInAnEmptyMarginalBinOrWithoutSamples) {
-  const std::vector<mfem::Vector> velocities {mfem::Vector{0.0}, mfem::Vector{3.0}};
-  const std::vector<double> weights {1.0, 1.0};
-  const std::vector<double> values {2.0, 5.0};
+TEST(ProductHistogramSmoother, EmptyMarginalBinContributesNoFactor) {
+  // The middle bin is empty in both dimensions, and the values depend only on the second dimension
+  const std::vector<mfem::Vector> velocities {
+    mfem::Vector{0.0, 0.0}, mfem::Vector{0.0, 2.0}, mfem::Vector{3.0, 0.0}, mfem::Vector{3.0, 2.0}};
+  const std::vector<double> weights {1.0, 1.0, 1.0, 1.0};
+  const std::vector<double> values {1.0, 3.0, 1.0, 3.0};
+
   constexpr int bins_per_dimension = 3;
   const ProductHistogramSmoother smoother(velocities, weights, values, bins_per_dimension);
-  EXPECT_FALSE(std::isfinite(smoother.evaluate(mfem::Vector{1.5})));
 
-  const ProductHistogramSmoother empty_smoother({}, {}, {}, 3);
-  EXPECT_FALSE(std::isfinite(empty_smoother.evaluate(mfem::Vector{0.0})));
+  EXPECT_DOUBLE_EQ(smoother.evaluate(mfem::Vector{1.5, 2.0}), 3.0);
+  EXPECT_DOUBLE_EQ(smoother.evaluate(mfem::Vector{1.5, 1.0}), 2.0);
+}
+
+TEST(ProductHistogramSmoother, ValueIsNotFiniteWithoutSamples) {
+  constexpr int bins_per_dimension = 3;
+  const ProductHistogramSmoother smoother({}, {}, {}, bins_per_dimension);
+  EXPECT_FALSE(std::isfinite(smoother.evaluate(mfem::Vector{0.0})));
 }
 
 } // namespace

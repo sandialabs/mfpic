@@ -49,8 +49,9 @@ ProductHistogramSmoother::ProductHistogramSmoother(
   value_ratios_.assign(velocity_dims, std::vector<double>(bins_per_dimension_));
   for (int dimension = 0; dimension < velocity_dims; dimension++) {
     for (int bin = 0; bin < bins_per_dimension_; bin++) {
-      value_ratios_[dimension][bin] = (value_histograms[dimension][bin] / total_weighted_value)
-        / (weight_histograms[dimension][bin] / total_weight);
+      value_ratios_[dimension][bin] = weight_histograms[dimension][bin] > 0.0
+        ? (value_histograms[dimension][bin] / total_weighted_value) / (weight_histograms[dimension][bin] / total_weight)
+        : 1.0;
     }
   }
 }
@@ -62,8 +63,6 @@ double ProductHistogramSmoother::evaluate(const mfem::Vector& velocity) const {
   }
   return value;
 }
-
-double ProductHistogramSmoother::meanValue() const { return mean_value_; }
 
 int ProductHistogramSmoother::binIndex_(int dimension, double velocity_component) const {
   if (not (bin_width_[dimension] > 0.0)) {
