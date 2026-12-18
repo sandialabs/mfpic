@@ -26,16 +26,33 @@ std::vector<std::unique_ptr<CollisionOperations>> buildCollisionOperationsFromYa
             distribution_function_update = BGKRelaxationOperations::DistributionFunctionUpdate::Reset;
           } else if (update == "Likelihood Ratio") {
             distribution_function_update = BGKRelaxationOperations::DistributionFunctionUpdate::LikelihoodRatio;
+          } else if (update == "Smoothed Weight") {
+            distribution_function_update = BGKRelaxationOperations::DistributionFunctionUpdate::SmoothedWeight;
           } else {
             errorWithUserMessage(formatParseMessage(distribution_function_update_node,
-              "Unknown Distribution Function Update \"" + update + "\". Must be \"Reset\" or \"Likelihood Ratio\"."));
+              "Unknown Distribution Function Update \"" + update +
+              "\". Must be \"Reset\", \"Likelihood Ratio\", or \"Smoothed Weight\"."));
+          }
+        }
+
+        int smoother_bins = 3;
+        const YAML::Node smoother_bins_node = bgk_relaxation_node["Smoother Bins"];
+        if (smoother_bins_node) {
+          if (distribution_function_update != BGKRelaxationOperations::DistributionFunctionUpdate::SmoothedWeight) {
+            errorWithUserMessage(formatParseMessage(smoother_bins_node,
+              "Smoother Bins is only allowed with Distribution Function Update: Smoothed Weight!"));
+          }
+          smoother_bins = smoother_bins_node.as<int>();
+          if (smoother_bins < 1) {
+            errorWithUserMessage(formatParseMessage(smoother_bins_node, "Smoother Bins must be positive!"));
           }
         }
 
         collision_operations.push_back(std::make_unique<BGKRelaxationOperations>(
           collision_frequency,
           species_map.at(species_name),
-          distribution_function_update
+          distribution_function_update,
+          smoother_bins
         ));
       }
       else {

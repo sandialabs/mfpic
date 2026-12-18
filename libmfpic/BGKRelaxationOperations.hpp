@@ -26,13 +26,19 @@ public:
    * @brief How a relaxed particle's stored distribution function value \f$ f_i \f$ is updated.
    *
    * A relaxed particle keeps its position and draws a new velocity \f$ v' \f$ from the normalized
-   * cell Maxwellian \f$ \hat M_K \f$. With number density \f$ n_K \f$:
+   * cell Maxwellian \f$ \hat M_K \f$. With \f$ n_K \f$ the element's standard PIC number density, which relaxation
+   * conserves (even when \f$ \hat M_K \f$ is formed from variance reduced moments):
    * - Reset: \f$ f_i \leftarrow n_K \hat M_K(v') \f$.
    * - LikelihoodRatio: \f$ f_i \leftarrow f_i \hat M_K(v') / \hat M_K(v) \f$.
+   * - SmoothedWeight: \f$ f_i \leftarrow c\, n_K \hat M_K(v') / \hat W(v') \f$, where \f$ \hat W \f$ is a
+   *   ProductHistogramSmoother of the equilibrium ratios \f$ W_j = n_K \hat M_K(v_j) / f_j \f$ of the element's particles
+   *   before relaxation, and the common factor \f$ c \f$ makes the weighted mean of \f$ n_K \hat M_K(v') / f_i \f$ over
+   *   the element's relaxed particles 1.
    */
   enum class DistributionFunctionUpdate {
     Reset,
-    LikelihoodRatio
+    LikelihoodRatio,
+    SmoothedWeight
   };
 
   /**
@@ -41,11 +47,13 @@ public:
    * @param[in] collision_frequency            Collision frequency \f$ \nu \f$.
    * @param[in] species_to_relax               Species to which to apply the BGK operator.
    * @param[in] distribution_function_update   How relaxed particles update their stored distribution function value.
+   * @param[in] smoother_bins                  Bins per velocity dimension of the SmoothedWeight smoother.
    */
   BGKRelaxationOperations(
     double collision_frequency,
     const Species& species_to_relax,
-    DistributionFunctionUpdate distribution_function_update = DistributionFunctionUpdate::Reset
+    DistributionFunctionUpdate distribution_function_update = DistributionFunctionUpdate::Reset,
+    int smoother_bins = 3
   );
 
   /**
@@ -94,6 +102,9 @@ private:
 
   /// How relaxed particles update their stored distribution function value.
   const DistributionFunctionUpdate distribution_function_update_;
+
+  /// Bins per velocity dimension of the SmoothedWeight smoother.
+  const int smoother_bins_;
 };
 
 } // namespace mfpic

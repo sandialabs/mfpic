@@ -98,7 +98,7 @@ TEST(BuildCollisionOperationsFromYaml, NegativeCollisionFrequencyInBGKRelaxation
 }
 
 TEST(BuildCollisionOperationsFromYaml, BGKRelaxationAcceptsEachDistributionFunctionUpdate) {
-  for (const std::string update : {"Reset", "Likelihood Ratio"}) {
+  for (const std::string update : {"Reset", "Likelihood Ratio", "Smoothed Weight"}) {
     const std::string yaml = R"(
 - BGK Relaxation:
     Species: electron
@@ -115,5 +115,33 @@ TEST(BuildCollisionOperationsFromYaml, BGKRelaxationAcceptsEachDistributionFunct
   }
 }
 
+TEST(BuildCollisionOperationsFromYaml, BGKRelaxationAcceptsSmootherBinsWithSmoothedWeight) {
+  const std::string yaml = R"(
+- BGK Relaxation:
+    Species: electron
+    Collision Frequency: 0.1
+    Distribution Function Update: Smoothed Weight
+    Smoother Bins: 4
+  )";
+  const YAML::Node collisions_nodes = YAML::Load(yaml);
+
+  EXPECT_EQ(std::ssize(buildCollisionOperationsFromYaml(collisions_nodes, species_map_with_electron)), 1);
+}
+
+TEST(BuildCollisionOperationsFromYaml, BGKRelaxationRejectsInvalidSmootherBins) {
+  for (const std::string invalid : {
+    "Distribution Function Update: Smoothed Weight\n    Smoother Bins: 0",
+    "Distribution Function Update: Reset\n    Smoother Bins: 3",
+    "Smoother Bins: 3"}) {
+    const std::string yaml = R"(
+- BGK Relaxation:
+    Species: electron
+    Collision Frequency: 0.1
+    )" + invalid;
+    const YAML::Node collisions_nodes = YAML::Load(yaml);
+
+    EXPECT_ANY_THROW(buildCollisionOperationsFromYaml(collisions_nodes, species_map_with_electron)) << invalid;
+  }
+}
 
 } // namespace
