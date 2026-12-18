@@ -11,12 +11,17 @@
 namespace mfpic {
 
 /**
- * @brief Boundary source injecting particles that cross the boundary from a non-drifting Maxwellian gas.
+ * @brief Boundary source injecting particles that cross the boundary from a drifting Maxwellian gas.
  *
  * Particles are spread uniformly over the boundary faces.
- * Normal velocities follow the flux-weighted distribution \f$ f(v_n) \propto v_n \exp(-v_n^2 / 2\sigma^2) \f$
- * and tangential velocities are Maxwellian, so that the injected particles form a half-Maxwellian.
- * Next to the boundary its number density is \f$ \Gamma \sqrt{\pi/2} / \sigma \f$ with \f$ \sigma = \sqrt{k_B T / m} \f$.
+ * With \f$ \hat{n} \f$ the inward unit normal and \f$ u_n = \vec{u} \cdot \hat{n} \f$,
+ * normal velocities follow the flux-weighted distribution \f$ f(v_n) \propto v_n \exp(-(v_n - u_n)^2 / 2\sigma^2) \f$
+ * for \f$ v_n > 0 \f$, with \f$ \sigma = \sqrt{k_B T / m} \f$,
+ * and tangential velocities are Maxwellian about the tangential part of \f$ \vec{u} \f$.
+ * The injected particles are therefore the inward half of a drifting Maxwellian of number density
+ * \f$ n = \Gamma / (\sigma (\phi(s) + s \Phi(s))) \f$ with \f$ s = u_n / \sigma \f$,
+ * and next to the boundary their number density is \f$ n \Phi(s) \f$.
+ * For zero drift these are \f$ n = \Gamma \sqrt{2\pi} / \sigma \f$ and \f$ \Gamma \sqrt{\pi/2} / \sigma \f$.
  */
 class MaxwellianParticleBoundarySource : public ParticleBoundarySource {
 public:
@@ -31,6 +36,8 @@ public:
    * @param[in] num_particles_per_timestep Number of macroparticles injected per time step.
    * @param[in] flux_density               Number of physical particles crossing the boundary per unit area per unit time.
    * @param[in] temperature                Temperature of the Maxwellian gas.
+   * @param[in] bulk_velocity              Bulk (mean) velocity of the Maxwellian gas, of length 3.
+   *                                       Components beyond @a velocity_dims must be zero.
    * @param[in] velocity_dims              Number of velocity dimensions.
    */
   MaxwellianParticleBoundarySource(
@@ -40,6 +47,7 @@ public:
     int num_particles_per_timestep,
     double flux_density,
     double temperature,
+    const mfem::Vector& bulk_velocity,
     int velocity_dims
   );
 
@@ -61,11 +69,15 @@ public:
   /**
    * @brief Evaluate the phase-space density of the injected particles, used for variance reduction.
    *
-   * @param[in] velocity Particle velocity, of length equal to the number of velocity dimensions.
+   * This is the drifting Maxwellian of the gas for velocities entering the domain, and zero otherwise.
+   * The gas number density depends on the drift along the normal, so it is evaluated for @a outward_unit_normal.
+   *
+   * @param[in] velocity            Particle velocity, of length equal to the number of velocity dimensions.
+   * @param[in] outward_unit_normal Unit normal of the boundary pointing out of the domain, of length 3.
    *
    * @returns Value of the phase-space density at @a velocity next to the boundary.
    */
-  double distributionFunctionValue(const mfem::Vector& velocity) const;
+  double distributionFunctionValue(const mfem::Vector& velocity, const mfem::Vector& outward_unit_normal) const;
 
   /// Get the species of the injected particles.
   const Species& getSpecies() const;
@@ -81,6 +93,9 @@ public:
 
   /// Get the temperature of the Maxwellian gas.
   double getTemperature() const;
+
+  /// Get the bulk (mean) velocity of the Maxwellian gas.
+  const mfem::Vector& getBulkVelocity() const;
 
 private:
   /**
@@ -107,6 +122,9 @@ private:
 
   /// Temperature of the Maxwellian gas.
   double temperature_;
+
+  /// Bulk (mean) velocity of the Maxwellian gas, of length 3.
+  mfem::Vector bulk_velocity_;
 
   /// Number of velocity dimensions.
   int velocity_dims_;

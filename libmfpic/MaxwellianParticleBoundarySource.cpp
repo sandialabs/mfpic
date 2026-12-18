@@ -1,4 +1,3 @@
-#include <libmfpic/Constants.hpp>
 #include <libmfpic/Euler.hpp>
 #include <libmfpic/GenerateMaxwellianVelocity.hpp>
 #include <libmfpic/MaxwellianParticleBoundarySource.hpp>
@@ -12,6 +11,7 @@ MaxwellianParticleBoundarySource::MaxwellianParticleBoundarySource(
   int num_particles_per_timestep,
   double flux_density,
   double temperature,
+  const mfem::Vector& bulk_velocity,
   int velocity_dims
 )
   : species_(species)
@@ -19,6 +19,7 @@ MaxwellianParticleBoundarySource::MaxwellianParticleBoundarySource(
   , num_particles_per_timestep_(num_particles_per_timestep)
   , flux_density_(flux_density)
   , temperature_(temperature)
+  , bulk_velocity_(bulk_velocity)
   , velocity_dims_(velocity_dims)
   , boundary_distribution_(mesh, boundary_attribute)
 {}
@@ -44,19 +45,32 @@ ParticleContainer MaxwellianParticleBoundarySource::loadParticles(
       .species = species_,
       .weight = particle_weight,
       .is_alive = true,
-      .particle_distribution_function_value = distributionFunctionValue(particle_velocity),
+      .particle_distribution_function_value =
+        distributionFunctionValue(particle_velocity, boundary_point.outward_unit_normal),
     });
   }
 
   return moveForRandomFractionOfTimestep_(particles_on_boundary, generator, particle_operations, dt);
 }
 
-double MaxwellianParticleBoundarySource::distributionFunctionValue(const mfem::Vector& velocity) const {
-  const double thermal_speed = std::sqrt(constants::boltzmann_constant * temperature_ / species_.mass);
-  const double full_maxwellian_number_density = flux_density_ * std::sqrt(2.0 * M_PI) / thermal_speed;
-  const mfem::Vector zero_bulk_velocity({0.0, 0.0, 0.0});
+double MaxwellianParticleBoundarySource::distributionFunctionValue(
+  const mfem::Vector& velocity,
+  const mfem::Vector& outward_unit_normal
+) const {
+  double inward_normal_speed = 0.0;
+  double inward_normal_drift_speed = 0.0;
+  for (int dimension = 0; dimension < velocity_dims_; dimension++) {
+    inward_normal_speed -= velocity[dimension] * outward_unit_normal[dimension];
+    inward_normal_drift_speed -= bulk_velocity_[dimension] * outward_unit_normal[dimension];
+  }
+  if (inward_normal_speed <= 0.0) {
+    return 0.0;
+  }
+
+  const double full_maxwellian_number_density =
+    flux_density_ / maxwellianFluxPerUnitNumberDensity(inward_normal_drift_speed, temperature_, species_.mass);
   const mfem::Vector primitive_state = euler::constructPrimitiveState(
-    full_maxwellian_number_density, zero_bulk_velocity, temperature_);
+    full_maxwellian_number_density, bulk_velocity_, temperature_);
   return euler::evaluateMaxwellian(primitive_state, velocity, species_);
 }
 
@@ -80,13 +94,18 @@ double MaxwellianParticleBoundarySource::getTemperature() const {
   return temperature_;
 }
 
+const mfem::Vector& MaxwellianParticleBoundarySource::getBulkVelocity() const {
+  return bulk_velocity_;
+}
+
 mfem::Vector MaxwellianParticleBoundarySource::generateVelocity_(
   const mfem::Vector& outward_unit_normal,
   RandomNumberGenerator& generator
 ) const {
   mfem::Vector inward_unit_normal = outward_unit_normal;
   inward_unit_normal *= -1.0;
-  return generateMaxwellianFluxVelocity(inward_unit_normal, temperature_, species_.mass, generator, velocity_dims_);
+  return generateMaxwellianFluxVelocity(
+    inward_unit_normal, bulk_velocity_, temperature_, species_.mass, generator, velocity_dims_);
 }
 
 } // namespace mfpic
