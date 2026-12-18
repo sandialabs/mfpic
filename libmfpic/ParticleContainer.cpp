@@ -1,6 +1,8 @@
 #include <libmfpic/Errors.hpp>
 #include <libmfpic/ParticleContainer.hpp>
 
+#include <utility>
+
 namespace mfpic {
 
 ParticleContainer::ParticleListType::iterator ParticleContainer::begin() {
@@ -92,7 +94,7 @@ void ParticleContainer::sortByElementThenSpecies() {
     sorted_particles[new_particle_index] = particle;
   }
 
-  particle_list_ = sorted_particles;
+  particle_list_ = std::move(sorted_particles);
 }
 
 bool ParticleContainer::isSortedByElementThenSpecies() const {
