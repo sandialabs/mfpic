@@ -1,7 +1,12 @@
 #pragma once
 
 #include <libmfpic/CollisionOperations.hpp>
+#include <libmfpic/Particle.hpp>
 #include <libmfpic/Species.hpp>
+
+#include <mfem/mfem.hpp>
+
+#include <span>
 
 namespace mfpic {
 
@@ -64,6 +69,23 @@ public:
   ) const override;
 
 private:
+  /**
+   * @brief Relax the particles of one element toward the Maxwellian with the given primitive state.
+   *
+   * @param[in,out] element_particles Particles of the relaxed species in the element.
+   * @param[in]     primitive_state   Primitive state (n, u_x, u_y, u_z, T) of the Maxwellian.
+   * @param[in]     dt                Timestep size.
+   * @param[in,out] generator         Random number generator.
+   * @param[in]     velocity_dims     Number of velocity dimensions.
+   */
+  void relaxParticlesInElement_(
+    std::span<Particle> element_particles,
+    const mfem::Vector& primitive_state,
+    double dt,
+    RandomNumberGenerator& generator,
+    int velocity_dims
+  ) const;
+
   /// Collision frequency \f$ \nu \f$.
   const double collision_frequency_;
 
