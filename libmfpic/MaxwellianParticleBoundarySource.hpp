@@ -11,12 +11,17 @@
 namespace mfpic {
 
 /**
- * @brief Boundary source injecting particles that cross the boundary from a non-drifting Maxwellian gas.
+ * @brief Boundary source injecting particles that cross the boundary from a drifting Maxwellian gas.
  *
  * Particles are spread uniformly over the boundary faces.
- * Normal velocities follow the flux-weighted distribution \f$ f(v_n) \propto v_n \exp(-v_n^2 / 2\sigma^2) \f$
- * and tangential velocities are Maxwellian, so that the injected particles form a half-Maxwellian.
- * Next to the boundary its number density is \f$ \Gamma \sqrt{\pi/2} / \sigma \f$ with \f$ \sigma = \sqrt{k_B T / m} \f$.
+ * With \f$ \hat{n} \f$ the inward unit normal and \f$ u_n = \vec{u} \cdot \hat{n} \f$,
+ * normal velocities follow the flux-weighted distribution \f$ f(v_n) \propto v_n \exp(-(v_n - u_n)^2 / 2\sigma^2) \f$
+ * for \f$ v_n > 0 \f$, with \f$ \sigma = \sqrt{k_B T / m} \f$,
+ * and tangential velocities are Maxwellian about the tangential part of \f$ \vec{u} \f$.
+ * The injected particles are therefore the inward half of a drifting Maxwellian of number density
+ * \f$ n = \Gamma / (\sigma (\phi(s) + s \Phi(s))) \f$ with \f$ s = u_n / \sigma \f$,
+ * and next to the boundary their number density is \f$ n \Phi(s) \f$.
+ * For zero drift these are \f$ n = \Gamma \sqrt{2\pi} / \sigma \f$ and \f$ \Gamma \sqrt{\pi/2} / \sigma \f$.
  */
 class MaxwellianParticleBoundarySource : public ParticleBoundarySource {
 public:
@@ -64,11 +69,15 @@ public:
   /**
    * @brief Evaluate the phase-space density of the injected particles, used for variance reduction.
    *
-   * @param[in] velocity Particle velocity, of length equal to the number of velocity dimensions.
+   * This is the drifting Maxwellian of the gas for velocities entering the domain, and zero otherwise.
+   * The gas number density depends on the drift along the normal, so it is evaluated for @a outward_unit_normal.
+   *
+   * @param[in] velocity            Particle velocity, of length equal to the number of velocity dimensions.
+   * @param[in] outward_unit_normal Unit normal of the boundary pointing out of the domain, of length 3.
    *
    * @returns Value of the phase-space density at @a velocity next to the boundary.
    */
-  double distributionFunctionValue(const mfem::Vector& velocity) const;
+  double distributionFunctionValue(const mfem::Vector& velocity, const mfem::Vector& outward_unit_normal) const;
 
   /// Get the species of the injected particles.
   const Species& getSpecies() const;

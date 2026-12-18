@@ -145,4 +145,14 @@ mfem::Vector generateMaxwellianFluxVelocity(
   return velocity;
 }
 
+double maxwellianFluxPerUnitNumberDensity(double normal_drift_speed, double temperature, double mass) {
+  assert(temperature > 0.0);
+  assert(mass > 0.0);
+
+  const double thermal_speed = sqrt(constants::boltzmann_constant * temperature / mass);
+  const double normal_speed_ratio = normal_drift_speed / thermal_speed;
+  return thermal_speed * (
+    standardNormalPdf(normal_speed_ratio) + normal_speed_ratio * standardNormalCdf(normal_speed_ratio));
+}
+
 } // namespace mfpic

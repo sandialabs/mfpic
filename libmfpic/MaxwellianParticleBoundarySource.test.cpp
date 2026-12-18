@@ -6,7 +6,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace {
 
@@ -216,43 +218,123 @@ TEST(MaxwellianParticleBoundarySource, InjectedTangentialVelocitiesFollowTangent
   EXPECT_NEAR(mean_z_velocity, bulk_velocity[2], absolute_tolerance_in_thermal_speeds * thermalSpeed());
 }
 
-TEST(MaxwellianParticleBoundarySource, DistributionFunctionIntegratesToNearWallDensityOverInwardVelocities) {
-  const auto mesh = std::make_shared<mfem::Mesh>(mfem::Mesh::MakeCartesian1D(4, 1.0));
-  const MaxwellianParticleBoundarySource source(
-    mesh, left_boundary_attribute_1d, proton_species, 1, flux_density, temperature, zero_bulk_velocity, 1);
+struct DistributionFunctionMoments {
+  double number_density;
+  double inward_flux_density;
+};
 
-  constexpr int num_intervals = 4000;
-  const double max_speed = 10.0 * thermalSpeed();
-  const double dv = max_speed / num_intervals;
-  double integral = 0.0;
+// Integrates the 1V distribution function over the inward velocities near the drift with the midpoint rule.
+DistributionFunctionMoments integrateDistributionFunction(
+  const MaxwellianParticleBoundarySource& source,
+  const mfem::Vector& outward_unit_normal,
+  double inward_normal_drift_speed
+) {
+  constexpr int num_intervals = 20000;
+  constexpr double half_width_in_thermal_speeds = 12.0;
+  const double min_speed = std::max(0.0, inward_normal_drift_speed - half_width_in_thermal_speeds * thermalSpeed());
+  const double max_speed = std::max(0.0, inward_normal_drift_speed) + half_width_in_thermal_speeds * thermalSpeed();
+  const double dv = (max_speed - min_speed) / num_intervals;
+
+  DistributionFunctionMoments moments{.number_density = 0.0, .inward_flux_density = 0.0};
   mfem::Vector velocity(1);
   for (int i = 0; i < num_intervals; i++) {
-    velocity[0] = (i + 0.5) * dv;
-    integral += source.distributionFunctionValue(velocity) * dv;
+    const double inward_normal_speed = min_speed + (i + 0.5) * dv;
+    velocity[0] = -inward_normal_speed * outward_unit_normal[0];
+    const double value = source.distributionFunctionValue(velocity, outward_unit_normal);
+    moments.number_density += value * dv;
+    moments.inward_flux_density += inward_normal_speed * value * dv;
   }
-
-  const double expected_near_wall_density = flux_density * std::sqrt(M_PI / 2.0) / thermalSpeed();
-  constexpr double relative_tolerance = 1.0e-6;
-  EXPECT_NEAR(integral, expected_near_wall_density, relative_tolerance * expected_near_wall_density);
+  return moments;
 }
 
-TEST(MaxwellianParticleBoundarySource, InwardVelocityTimesDistributionFunctionIntegratesToFluxDensityOverInwardVelocities) {
-  const auto mesh = std::make_shared<mfem::Mesh>(mfem::Mesh::MakeCartesian1D(4, 1.0));
-  const MaxwellianParticleBoundarySource source(
-    mesh, left_boundary_attribute_1d, proton_species, 1, flux_density, temperature, zero_bulk_velocity, 1);
+// Number density next to the boundary, n Phi(s), with n = Gamma / (sigma (phi(s) + s Phi(s))) and s = u_n / sigma.
+double expectedNearWallDensity(double normal_speed_ratio) {
+  const double standard_normal_pdf = std::exp(-0.5 * normal_speed_ratio * normal_speed_ratio) / std::sqrt(2.0 * M_PI);
+  const double standard_normal_cdf = 0.5 * std::erfc(-normal_speed_ratio / std::sqrt(2.0));
+  const double gas_number_density =
+    flux_density / (thermalSpeed() * (standard_normal_pdf + normal_speed_ratio * standard_normal_cdf));
+  return gas_number_density * standard_normal_cdf;
+}
 
-  constexpr int num_intervals = 4000;
-  const double max_speed = 10.0 * thermalSpeed();
-  const double dv = max_speed / num_intervals;
-  double integral = 0.0;
-  mfem::Vector velocity(1);
-  for (int i = 0; i < num_intervals; i++) {
-    velocity[0] = (i + 0.5) * dv;
-    integral += velocity[0] * source.distributionFunctionValue(velocity) * dv;
-  }
+void testDistributionFunctionMoments(int boundary_attribute, double outward_normal_x, double normal_speed_ratio) {
+  const auto mesh = std::make_shared<mfem::Mesh>(mfem::Mesh::MakeCartesian1D(4, 1.0));
+  const mfem::Vector outward_unit_normal({outward_normal_x, 0.0, 0.0});
+  const double inward_normal_drift_speed = normal_speed_ratio * thermalSpeed();
+  const mfem::Vector bulk_velocity({-inward_normal_drift_speed * outward_normal_x, 0.0, 0.0});
+  const MaxwellianParticleBoundarySource source(
+    mesh, boundary_attribute, proton_species, 1, flux_density, temperature, bulk_velocity, 1);
+
+  const DistributionFunctionMoments moments =
+    integrateDistributionFunction(source, outward_unit_normal, inward_normal_drift_speed);
 
   constexpr double relative_tolerance = 1.0e-6;
-  EXPECT_NEAR(integral, flux_density, relative_tolerance * flux_density);
+  const double expected_near_wall_density = expectedNearWallDensity(normal_speed_ratio);
+  EXPECT_NEAR(moments.number_density, expected_near_wall_density, relative_tolerance * expected_near_wall_density);
+  EXPECT_NEAR(moments.inward_flux_density, flux_density, relative_tolerance * flux_density);
+}
+
+constexpr int right_boundary_attribute_1d = 2;
+
+TEST(MaxwellianParticleBoundarySource, DistributionFunctionIntegratesToNearWallDensityAndFluxDensityWithoutDrift) {
+  constexpr double zero_normal_speed_ratio = 0.0;
+  testDistributionFunctionMoments(left_boundary_attribute_1d, -1.0, zero_normal_speed_ratio);
+  // Without drift the near-wall density reduces to Gamma sqrt(pi / 2) / sigma.
+  EXPECT_NEAR(
+    expectedNearWallDensity(zero_normal_speed_ratio),
+    flux_density * std::sqrt(M_PI / 2.0) / thermalSpeed(),
+    1.0e-12 * flux_density / thermalSpeed());
+}
+
+TEST(MaxwellianParticleBoundarySource, DistributionFunctionIntegratesToNearWallDensityAndFluxDensityWithDrift) {
+  for (const double normal_speed_ratio : {-1.0, 0.5, 3.0, 50.0}) {
+    SCOPED_TRACE("normal speed ratio " + std::to_string(normal_speed_ratio));
+    SCOPED_TRACE("left side");
+    testDistributionFunctionMoments(left_boundary_attribute_1d, -1.0, normal_speed_ratio);
+  }
+}
+
+TEST(MaxwellianParticleBoundarySource, DistributionFunctionUsesInwardDriftOnRightSide) {
+  for (const double normal_speed_ratio : {-1.0, 3.0}) {
+    SCOPED_TRACE("normal speed ratio " + std::to_string(normal_speed_ratio));
+    testDistributionFunctionMoments(right_boundary_attribute_1d, 1.0, normal_speed_ratio);
+  }
+}
+
+TEST(MaxwellianParticleBoundarySource, DistributionFunctionIsZeroForVelocitiesLeavingTheDomain) {
+  const auto mesh = std::make_shared<mfem::Mesh>(mfem::Mesh::MakeCartesian1D(4, 1.0));
+  const mfem::Vector bulk_velocity({3.0 * thermalSpeed(), 0.0, 0.0});
+  const MaxwellianParticleBoundarySource source(
+    mesh, left_boundary_attribute_1d, proton_species, 1, flux_density, temperature, bulk_velocity, 1);
+  const mfem::Vector left_outward_unit_normal({-1.0, 0.0, 0.0});
+
+  for (const double normal_velocity : {-thermalSpeed(), 0.0}) {
+    const mfem::Vector velocity({normal_velocity});
+    EXPECT_EQ(source.distributionFunctionValue(velocity, left_outward_unit_normal), 0.0);
+  }
+  const mfem::Vector inward_velocity({thermalSpeed()});
+  EXPECT_GT(source.distributionFunctionValue(inward_velocity, left_outward_unit_normal), 0.0);
+}
+
+TEST(MaxwellianParticleBoundarySource, InjectedParticlesHaveFiniteDistributionFunctionValuesForColdBeam) {
+  constexpr double domain_length = 1.0;
+  constexpr int num_elements = 10;
+  BoundarySourceTestSetup setup(
+    std::make_shared<mfem::Mesh>(mfem::Mesh::MakeCartesian1D(num_elements, domain_length)),
+    std::make_shared<ReflectingParticleBoundaryFactory>());
+  constexpr int num_particles = 1000;
+  const mfem::Vector bulk_velocity({500.0 * thermalSpeed(), 0.0, 0.0});
+  MaxwellianParticleBoundarySource source(
+    setup.mesh, left_boundary_attribute_1d, proton_species, num_particles, flux_density, temperature, bulk_velocity, 3);
+  RandomNumberGenerator generator;
+  const double dt = 1.0e-3 * domain_length / bulk_velocity[0];
+
+  const ParticleContainer particles = source.loadParticles(generator, setup.particle_operations, dt);
+
+  ASSERT_EQ(particles.numParticles(), num_particles);
+  for (const Particle& particle : particles) {
+    EXPECT_TRUE(std::isfinite(particle.particle_distribution_function_value));
+    EXPECT_GT(particle.particle_distribution_function_value, 0.0);
+  }
 }
 
 } // namespace

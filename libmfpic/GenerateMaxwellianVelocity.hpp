@@ -55,4 +55,20 @@ mfem::Vector generateMaxwellianFluxVelocity(
   int velocity_dims
 );
 
+/**
+ * @brief Compute the flux per unit number density of a drifting Maxwellian gas crossing a surface.
+ *
+ * With \f$ s = u_n / \sigma \f$ and \f$ \sigma = \sqrt{k_B T / m} \f$, the flux is
+ * \f$ \Gamma / n = \sigma \left( \phi(s) + s \Phi(s) \right) \f$,
+ * where \f$ \phi \f$ and \f$ \Phi \f$ are the standard normal density and CDF.
+ * This is \f$ \sigma / \sqrt{2\pi} \f$ for zero drift and tends to \f$ u_n \f$ for \f$ u_n \gg \sigma \f$.
+ *
+ * @param[in] normal_drift_speed Component \f$ u_n \f$ of the bulk velocity along the direction of crossing.
+ * @param[in] temperature        Temperature of distribution, must be positive.
+ * @param[in] mass               Mass of species.
+ *
+ * @returns Number of particles crossing per unit area per unit time, per unit number density of the gas.
+ */
+double maxwellianFluxPerUnitNumberDensity(double normal_drift_speed, double temperature, double mass);
+
 } // namespace mfpic
