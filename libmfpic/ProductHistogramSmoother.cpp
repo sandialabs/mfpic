@@ -13,6 +13,15 @@ ProductHistogramSmoother::ProductHistogramSmoother(
   int bins_per_dimension
 ) : bins_per_dimension_(bins_per_dimension)
 {
+  assert(velocities.size() == weights.size());
+  assert(weights.size() == values.size());
+  assert(std::all_of(
+    velocities.cbegin(),
+    velocities.cend(),
+    [&velocities](mfem::Vector velocity) { return velocity.Size() == velocities[0].Size(); }
+  ));
+  assert(std::all_of(values.cbegin(), values.cend(), [](double value) { return value > 0; }));
+
   if (velocities.empty()) {
     mean_value_ = std::numeric_limits<double>::quiet_NaN();
     return;
