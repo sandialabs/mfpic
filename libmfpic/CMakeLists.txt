@@ -50,6 +50,7 @@ add_library(libmfpic
   ParticleContainer.cpp
   ParticleOperations.cpp
   PeriodicParticleBoundary.cpp
+  ProductHistogramSmoother.cpp
   ReadTwoColumnData.cpp
   ReflectingParticleBoundary.cpp
   RunSimulation.cpp
@@ -122,6 +123,7 @@ mfpic_unit_test(MFEMHelpers)
 mfpic_unit_test(ParseHelpers)
 mfpic_unit_test(ParticleContainer)
 mfpic_unit_test(ParticleOperations)
+mfpic_unit_test(ProductHistogramSmoother)
 mfpic_unit_test(ReadTwoColumnData)
 mfpic_unit_test(ReflectingParticleBoundary)
 mfpic_unit_test(SinusoidalDirichletBoundaryCondition)
