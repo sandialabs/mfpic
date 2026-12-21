@@ -34,10 +34,12 @@ double driftingFluxUnnormalizedSurvivalFunction(double w, double normal_speed_ra
  *
  * Working with \f$ w \f$ rather than \f$ v_n \f$ keeps the bracket of order one even when the drift is much faster
  * than the thermal speed. The bracket is cut off where the survival function is one or zero to double precision.
+ * Bisection halves the bracket each iteration, so it stops after a fixed number of iterations set by the tolerance.
  */
 double invertDriftingFluxSurvivalFunction(double normal_speed_ratio, RandomNumberGenerator& generator) {
   constexpr double normalized_speed_cutoff = 40.0;
-  constexpr int num_bisection_iterations = 64;
+  constexpr double normalized_speed_tolerance = 1.0e-12;
+  constexpr int max_bisection_iterations = 50;
 
   std::uniform_real_distribution<double> uniform_distribution(0.0, 1.0);
   const double survival_probability = 1.0 - uniform_distribution(generator);
@@ -45,7 +47,11 @@ double invertDriftingFluxSurvivalFunction(double normal_speed_ratio, RandomNumbe
 
   double lower = std::max(-normal_speed_ratio, -normalized_speed_cutoff);
   double upper = normalized_speed_cutoff;
-  for (int iteration = 0; iteration < num_bisection_iterations; iteration++) {
+  for (
+    int iteration = 0;
+    iteration < max_bisection_iterations and upper - lower > normalized_speed_tolerance;
+    iteration++
+  ) {
     const double middle = 0.5 * (lower + upper);
     if (driftingFluxUnnormalizedSurvivalFunction(middle, normal_speed_ratio) > survival_probability * total) {
       lower = middle;
