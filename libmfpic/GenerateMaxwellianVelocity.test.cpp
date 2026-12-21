@@ -166,17 +166,24 @@ TEST(GenerateMaxwellianVelocity, FluxVelocitiesRespectReducedVelocityDimensions)
   EXPECT_DOUBLE_EQ(velocity[2], 0.0);
 }
 
+TEST(GenerateMaxwellianVelocity, StandardNormalPdfMatchesKnownValues) {
+  EXPECT_DOUBLE_EQ(standardNormalPdf(0.0), 1.0 / std::sqrt(2.0 * std::numbers::pi));
+  EXPECT_DOUBLE_EQ(standardNormalPdf(-1.5), standardNormalPdf(1.5));
+  EXPECT_NEAR(standardNormalPdf(1.0), 0.24197072451914337, 1.0e-15);
+}
+
+TEST(GenerateMaxwellianVelocity, StandardNormalCdfMatchesKnownValues) {
+  EXPECT_DOUBLE_EQ(standardNormalCdf(0.0), 0.5);
+  EXPECT_NEAR(standardNormalCdf(1.959963984540054), 0.975, 1.0e-15);
+  EXPECT_NEAR(standardNormalCdf(-1.0) + standardNormalCdf(1.0), 1.0, 1.0e-15);
+  // Deep in the lower tail, where 1 + erf(x / sqrt(2)) would round to zero.
+  constexpr double lower_tail_value = 7.619853024160527e-24;
+  EXPECT_NEAR(standardNormalCdf(-10.0), lower_tail_value, 1.0e-12 * lower_tail_value);
+}
+
 // Analytic statistics of the normalized normal speed w = (v_n - u_n) / sigma of particles crossing a surface
 // from a Maxwellian drifting with normal speed ratio s = u_n / sigma, whose density is proportional to
-// (w + s) exp(-w^2 / 2) for w > -s.
-double standardNormalPdf(double x) {
-  return std::exp(-0.5 * x * x) / std::sqrt(2.0 * std::numbers::pi);
-}
-
-double standardNormalCdf(double x) {
-  return 0.5 * std::erfc(-x / std::numbers::sqrt2);
-}
-
+// (w + s) exp(-w^2 / 2) for w > -s. These are written independently of the sampler's survival function.
 double driftingFluxNormalization(double s) {
   return standardNormalPdf(s) + s * standardNormalCdf(s);
 }
