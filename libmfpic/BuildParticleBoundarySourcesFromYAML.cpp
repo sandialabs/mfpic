@@ -23,6 +23,22 @@ int parseNumParticlesPerTimestep(const YAML::Node& boundary_source_node) {
   return num_particles;
 }
 
+mfem::Vector parseBulkVelocity(const YAML::Node& maxwellian_node, int velocity_dims) {
+  const YAML::Node& bulk_velocity_node = maxwellian_node["Bulk Velocity"];
+  if (not bulk_velocity_node) {
+    return mfem::Vector({0.0, 0.0, 0.0});
+  }
+  const mfem::Vector bulk_velocity = parseVector3(bulk_velocity_node, "Bulk Velocity");
+  for (int dimension = velocity_dims; dimension < 3; dimension++) {
+    if (bulk_velocity[dimension] != 0.0) {
+      errorWithUserMessage(formatParseMessage(bulk_velocity_node,
+        "Bulk Velocity has a nonzero component " + std::to_string(dimension) +
+        ", but there are only " + std::to_string(velocity_dims) + " velocity dimensions!"));
+    }
+  }
+  return bulk_velocity;
+}
+
 } // namespace
 
 std::vector<std::unique_ptr<ParticleBoundarySource>> buildParticleBoundarySourcesFromYAML(
@@ -52,6 +68,7 @@ std::vector<std::unique_ptr<ParticleBoundarySource>> buildParticleBoundarySource
       const YAML::Node& maxwellian_node = boundary_source["Maxwellian"];
       const double flux_density = parseRequiredPositiveDouble(maxwellian_node, "Flux Density");
       const double temperature = parseRequiredPositiveDouble(maxwellian_node, "Temperature");
+      const mfem::Vector bulk_velocity = parseBulkVelocity(maxwellian_node, velocity_dims);
       for (const std::string& species_name : species_names) {
         boundary_sources.push_back(std::make_unique<MaxwellianParticleBoundarySource>(
           mesh,
@@ -60,6 +77,7 @@ std::vector<std::unique_ptr<ParticleBoundarySource>> buildParticleBoundarySource
           num_particles_per_timestep,
           flux_density,
           temperature,
+          bulk_velocity,
           velocity_dims));
       }
     } else {
