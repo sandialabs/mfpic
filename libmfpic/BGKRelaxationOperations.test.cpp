@@ -360,15 +360,6 @@ TEST(BGKRelaxationOperations, KineticEnergyIsConservedOnAverageWithFewParticlesP
   EXPECT_NEAR(mean_energy_change / thermal_energy, 0.0, 0.02);
 }
 
-mfem::Vector primitiveState(const ParticleMoments& moments, double number_density, int element) {
-  return mfem::Vector {
-    number_density,
-    moments.bulk_velocity.at(default_species)(0, element),
-    moments.bulk_velocity.at(default_species)(1, element),
-    moments.bulk_velocity.at(default_species)(2, element),
-    moments.plug_in_temperature.at(default_species)(element)};
-}
-
 TEST(BGKRelaxationOperations, SmoothedWeightWithOneBinIsReset) {
   Discretization discretization(&mesh, order);
   ParticleOperations particle_operations(
