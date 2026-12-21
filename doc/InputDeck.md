@@ -699,6 +699,7 @@ Collisions:
         Species: string
         Collision Frequency: positive float # [1/s]
         Distribution Function Update: string # (default = Reset)
+        Smoother Bins: positive integer # (default = 3, only allowed with Distribution Function Update: Smoothed Weight)
     ...
 ```
 
@@ -712,13 +713,22 @@ that is, the timestep must resolve the collision rate.
 **``Distribution Function Update``**: How a relaxed particle updates its stored distribution function value $f_i$,
 which the variance reduced estimates divide by.
 A relaxed particle keeps its position and draws a new velocity $v'$ from the cell Maxwellian
-$n_K \hat{M}_K$, where $\hat{M}_K$ is normalized.
+$n_K \hat{M}_K$, where $\hat{M}_K$ is normalized and $n_K$ is the element's standard PIC number density,
+which relaxation conserves, even with ``Use VR BGK Moments``.
 - `Reset`: $f_i \leftarrow n_K \hat{M}_K(v')$.
   The variance reduced estimates are biased where the number density varies within an element,
   but the spread of $f_i$ stays bounded.
 - `Likelihood Ratio`: $f_i \leftarrow f_i \hat{M}_K(v') / \hat{M}_K(v)$, where $v$ is the velocity before relaxation.
   The variance reduced estimates stay unbiased,
   but the spread of $f_i$, and so the variance of the variance reduced estimates, grows with the number of collisions.
+- `Smoothed Weight`: $f_i \leftarrow c\, n_K \hat{M}_K(v') / \hat{W}(v')$.
+  $\hat{W}$ smooths the equilibrium ratios $W_j = n_K \hat{M}_K(v_j) / f_j$ of the element's particles before relaxation,
+  so the relaxed particles keep the element's departure from the Maxwellian:
+  each velocity dimension is split into ``Smoother Bins`` equal-width bins spanning the particles' velocities, and
+  $\hat{W}(v) = \frac{H}{G} \prod_k \frac{h_k(v_k)/H}{g_k(v_k)/G}$, where $g_k$ and $h_k$ are the marginal histograms
+  in dimension $k$ of $w_j$ and of $w_j W_j$, and $G$ and $H$ are their totals.
+  The common factor $c$ makes the weight-averaged $n_K \hat{M}_K(v') / f_i$ of the element's relaxed particles 1,
+  so that the Maxwellian sets the scale of $f_i$ and the smoother only its shape.
 
 This option only affects variance reduced estimates.
 Neither option currently guards against elements with a non-positive temperature.
@@ -764,7 +774,8 @@ Variance Reduction:
 **``Use VR E Field``**: Solve for the particle electric field from the variance reduced charge.
 
 **``Use VR BGK Moments``**: Form the equilibrium Maxwellian of any ``BGK Relaxation`` collisions from the variance reduced
-number density, bulk velocity and temperature instead of the standard PIC moments.
+bulk velocity and temperature instead of the standard PIC ones.
+Relaxation conserves the particles, so the number density of the Maxwellian stays the standard PIC one.
 
 **``Cell Limiting``**: Where the control variate is too far from the particles' distribution, fall back to standard PIC.
 The test is made per species and element, with $r_i = f_{LF}(x_i, v_i)/f_i$ for the particles $i$ of that species in the element:

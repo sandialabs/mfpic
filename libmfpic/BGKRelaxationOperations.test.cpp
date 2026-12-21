@@ -5,6 +5,7 @@
 #include <libmfpic/Euler.hpp>
 #include <libmfpic/GenerateMaxwellianVelocity.hpp>
 #include <libmfpic/ParticleOperations.hpp>
+#include <libmfpic/ProductHistogramSmoother.hpp>
 #include <libmfpic/ReflectingParticleBoundary.hpp>
 
 #include <gmock/gmock.h>
@@ -220,8 +221,10 @@ TEST(BGKRelaxationOperations, RelaxedParticlesUseVarianceReducedMomentsWhenReque
       moments.plug_in_temperature.at(default_species)(0)};
   };
   const mfem::Vector pic_primitive_state = primitive_state_in_first_element(pic_moments);
-  const mfem::Vector variance_reduced_primitive_state = primitive_state_in_first_element(variance_reduced_moments);
-  ASSERT_THAT(variance_reduced_primitive_state(0), Not(DoubleNear(pic_primitive_state(0), 1.0e-6 * pic_primitive_state(0))));
+  // Relaxation conserves the particles, so the stamp keeps the standard PIC number density
+  mfem::Vector variance_reduced_primitive_state = primitive_state_in_first_element(variance_reduced_moments);
+  variance_reduced_primitive_state(0) = pic_primitive_state(0);
+  ASSERT_THAT(variance_reduced_primitive_state(4), Not(DoubleNear(pic_primitive_state(4), 1.0e-6 * pic_primitive_state(4))));
 
   ParticleContainer relaxed_particles = unrelaxed_particles;
   constexpr double collision_frequency = 1.0;
@@ -355,6 +358,44 @@ TEST(BGKRelaxationOperations, KineticEnergyIsConservedOnAverageWithFewParticlesP
     mean_energy_change += (totalKineticEnergy(relaxed_particles) - unrelaxed_energy) / num_trials;
   }
   EXPECT_NEAR(mean_energy_change / thermal_energy, 0.0, 0.02);
+}
+
+TEST(BGKRelaxationOperations, SmoothedWeightWithOneBinIsReset) {
+  Discretization discretization(&mesh, order);
+  ParticleOperations particle_operations(
+    discretization,
+    empty_particle_boundary_factory_list,
+    default_reflecting_particle_boundary_factory,
+    one_species
+  );
+  ParticleContainer unrelaxed_particles;
+  for (int iparticle = 0; iparticle < 40; iparticle++) {
+    unrelaxed_particles.addParticle(Particle{
+      .velocity=mfem::Vector{10.0 * iparticle, -20.0 * (iparticle % 7), 5.0 * (iparticle % 3)},
+      .element=iparticle % num_elems,
+      .species=default_species,
+      .weight=1.0 + 0.5 * (iparticle % 3),
+      .particle_distribution_function_value=1.0 + 0.1 * (iparticle % 5)});
+  }
+
+  constexpr double collision_frequency = 1.0;
+  constexpr double dt = 1.0 / collision_frequency;
+  constexpr int smoother_bins = 1;
+  ParticleContainer reset_particles = unrelaxed_particles;
+  RandomNumberGenerator reset_generator(7);
+  BGKRelaxationOperations(collision_frequency, default_species, BGKRelaxationOperations::DistributionFunctionUpdate::Reset)
+    .performCollisions(dt, reset_generator, reset_particles, particle_operations, nullptr, nullptr);
+  ParticleContainer smoothed_particles = unrelaxed_particles;
+  RandomNumberGenerator smoothed_generator(7);
+  BGKRelaxationOperations(collision_frequency, default_species,
+    BGKRelaxationOperations::DistributionFunctionUpdate::SmoothedWeight, smoother_bins)
+    .performCollisions(dt, smoothed_generator, smoothed_particles, particle_operations, nullptr, nullptr);
+
+  ASSERT_EQ(reset_particles.numParticles(), smoothed_particles.numParticles());
+  for (const auto [reset_particle, smoothed_particle] : std::views::zip(reset_particles, smoothed_particles)) {
+    EXPECT_DOUBLE_EQ(smoothed_particle.velocity(0), reset_particle.velocity(0));
+    EXPECT_DOUBLE_EQ(smoothed_particle.particle_distribution_function_value, reset_particle.particle_distribution_function_value);
+  }
 }
 
 } // namespace
