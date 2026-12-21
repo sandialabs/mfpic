@@ -1,5 +1,6 @@
 add_library(libmfpic
   AbsorbingParticleBoundary.cpp
+  BackgroundGas.cpp
   BGKRelaxationOperations.cpp
   BoundaryDistribution.cpp
   BuildCollisionOperationsFromYaml.cpp
@@ -44,6 +45,7 @@ add_library(libmfpic
   MeshFactory.cpp
   MeshUtilities.cpp
   MFEMHelpers.cpp
+  MonteCarloCollisionOperations.cpp
   ParseHelpers.cpp
   ParticleBoundary.cpp
   ParticleBoundarySource.cpp
@@ -120,6 +122,7 @@ mfpic_unit_test(MeshDistribution)
 mfpic_unit_test(MeshFactory)
 mfpic_unit_test(MeshUtilities)
 mfpic_unit_test(MFEMHelpers)
+mfpic_unit_test(MonteCarloCollisionOperations)
 mfpic_unit_test(ParseHelpers)
 mfpic_unit_test(ParticleContainer)
 mfpic_unit_test(ParticleOperations)
