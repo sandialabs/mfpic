@@ -103,8 +103,26 @@ def read_final_potential(refinement_level):
     return x[order], potential[order]
 
 
+def read_final_particle_moments(refinement_level):
+    particle_moments = np.genfromtxt(
+        f"{format_output_name(refinement_level)}/particle_moments_electron.csv", delimiter=",", names=True)
+    final_particle_moments = particle_moments[particle_moments["step"] == np.max(particle_moments["step"])]
+    order = np.argsort(final_particle_moments["x"], kind="stable")
+    return final_particle_moments[order]
+
+
 def exact_potential(x):
     return space_charge_theory.solve_for_potential(
+        parameters.beam_plasma_frequency, parameters.width, parameters.beam_speed, x)
+
+
+def exact_speed(x):
+    return space_charge_theory.solve_for_speed(
+        parameters.beam_plasma_frequency, parameters.width, parameters.beam_speed, x)
+
+
+def exact_number_density(x):
+    return space_charge_theory.solve_for_number_density(
         parameters.beam_plasma_frequency, parameters.width, parameters.beam_speed, x)
 
 
@@ -139,22 +157,46 @@ def analyze():
         f"Expected the finest-level relative error below {finest_relative_error_tolerance}, but computed {errors[-1]}"
 
 
-def plot():
+def plot_against_theory(exact_solution, simulated_solutions, ylabel, filename):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     fig, ax = plt.subplots()
     x_fine = np.linspace(0.0, parameters.width, 1000)
-    ax.plot(x_fine * 1e3, exact_potential(x_fine), color="black", label="steady-state theory")
+    ax.plot(x_fine * 1e3, exact_solution(x_fine), color="black", label="steady-state theory")
+    for refinement_level, (x, simulated_solution, marker) in zip(refinement_levels, simulated_solutions):
+        label = f"mfpic, {parameters.compute_parameters(refinement_level)['num_cells']} cells"
+        ax.plot(x * 1e3, simulated_solution, marker=marker, label=label)
+    ax.set_xlabel("x (mm)")
+    ax.set_ylabel(ylabel)
+    ax.legend()
+    fig.savefig(filename, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot():
+    potentials = []
+    speeds = []
+    number_densities = []
     for refinement_level in refinement_levels:
         x, simulated_potential = read_final_potential(refinement_level)
-        ax.plot(x * 1e3, simulated_potential, label=f"mfpic, {parameters.compute_parameters(refinement_level)['num_cells']} cells")
-    ax.set_xlabel("x (mm)")
-    ax.set_ylabel("electrostatic potential (V)")
-    ax.legend()
-    fig.savefig("space_charge_limited_beam.png", bbox_inches="tight")
-    plt.close(fig)
+        potentials.append((x, simulated_potential, None))
+
+        # Particle moments are cell averages, plotted at the cell centers.
+        particle_moments = read_final_particle_moments(refinement_level)
+        x_centers = particle_moments["x"]
+        speeds.append((x_centers, particle_moments["bulk_velocity_0"] / parameters.beam_speed, "."))
+        number_densities.append((x_centers, particle_moments["number_density"] / parameters.beam_number_density, "."))
+
+    plot_against_theory(
+        exact_potential, potentials, "electrostatic potential (V)", "space_charge_limited_beam_potential.png")
+    plot_against_theory(
+        lambda x: exact_speed(x) / parameters.beam_speed, speeds,
+        "particle speed / injection speed", "space_charge_limited_beam_speed.png")
+    plot_against_theory(
+        lambda x: exact_number_density(x) / parameters.beam_number_density, number_densities,
+        "number density / injected number density", "space_charge_limited_beam_number_density.png")
 
 
 if __name__ == "__main__":
