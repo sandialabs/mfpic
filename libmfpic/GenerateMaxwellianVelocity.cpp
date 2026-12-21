@@ -6,8 +6,6 @@
 
 namespace mfpic {
 
-namespace {
-
 double standardNormalPdf(double x) {
   return std::exp(-0.5 * x * x) / std::sqrt(2.0 * std::numbers::pi);
 }
@@ -15,6 +13,8 @@ double standardNormalPdf(double x) {
 double standardNormalCdf(double x) {
   return 0.5 * std::erfc(-x / std::numbers::sqrt2);
 }
+
+namespace {
 
 /**
  * @brief Unnormalized survival function of the normalized normal speed of particles crossing a surface.

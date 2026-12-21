@@ -56,6 +56,26 @@ mfem::Vector generateMaxwellianFluxVelocity(
 );
 
 /**
+ * @brief Evaluate the standard normal probability density \f$ \phi(x) = e^{-x^2/2} / \sqrt{2\pi} \f$.
+ *
+ * @param[in] x Point at which to evaluate the density.
+ *
+ * @returns Value of the density at @a x.
+ */
+double standardNormalPdf(double x);
+
+/**
+ * @brief Evaluate the standard normal cumulative distribution function \f$ \Phi(x) \f$.
+ *
+ * This is computed as \f$ \mathrm{erfc}(-x / \sqrt{2}) / 2 \f$, which keeps full relative precision in the lower tail.
+ *
+ * @param[in] x Point at which to evaluate the cumulative distribution function.
+ *
+ * @returns Probability that a standard normal random variable is at most @a x.
+ */
+double standardNormalCdf(double x);
+
+/**
  * @brief Compute the flux per unit number density of a drifting Maxwellian gas crossing a surface.
  *
  * With \f$ s = u_n / \sigma \f$ and \f$ \sigma = \sqrt{k_B T / m} \f$, the flux is

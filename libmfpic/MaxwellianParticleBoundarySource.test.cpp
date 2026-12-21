@@ -1,6 +1,7 @@
 #include <libmfpic/AbsorbingParticleBoundary.hpp>
 #include <libmfpic/Constants.hpp>
 #include <libmfpic/Discretization.hpp>
+#include <libmfpic/GenerateMaxwellianVelocity.hpp>
 #include <libmfpic/MaxwellianParticleBoundarySource.hpp>
 #include <libmfpic/ReflectingParticleBoundary.hpp>
 
@@ -180,8 +181,8 @@ TEST(MaxwellianParticleBoundarySource, InjectedNormalVelocitiesFollowNormalDrift
   }
 
   // Mean of the flux-weighted normal speed, sigma (s + Phi(s) / (phi(s) + s Phi(s))), with s = u_n / sigma.
-  const double standard_normal_pdf = std::exp(-0.5 * normal_speed_ratio * normal_speed_ratio) / std::sqrt(2.0 * M_PI);
-  const double standard_normal_cdf = 0.5 * std::erfc(-normal_speed_ratio / std::sqrt(2.0));
+  const double standard_normal_pdf = standardNormalPdf(normal_speed_ratio);
+  const double standard_normal_cdf = standardNormalCdf(normal_speed_ratio);
   const double expected_mean_normal_speed = thermalSpeed() * (normal_speed_ratio
     + standard_normal_cdf / (standard_normal_pdf + normal_speed_ratio * standard_normal_cdf));
   constexpr double relative_tolerance = 0.01;
@@ -249,8 +250,8 @@ DistributionFunctionMoments integrateDistributionFunction(
 
 // Number density next to the boundary, n Phi(s), with n = Gamma / (sigma (phi(s) + s Phi(s))) and s = u_n / sigma.
 double expectedNearWallDensity(double normal_speed_ratio) {
-  const double standard_normal_pdf = std::exp(-0.5 * normal_speed_ratio * normal_speed_ratio) / std::sqrt(2.0 * M_PI);
-  const double standard_normal_cdf = 0.5 * std::erfc(-normal_speed_ratio / std::sqrt(2.0));
+  const double standard_normal_pdf = standardNormalPdf(normal_speed_ratio);
+  const double standard_normal_cdf = standardNormalCdf(normal_speed_ratio);
   const double gas_number_density =
     flux_density / (thermalSpeed() * (standard_normal_pdf + normal_speed_ratio * standard_normal_cdf));
   return gas_number_density * standard_normal_cdf;
